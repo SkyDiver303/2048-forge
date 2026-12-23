@@ -209,6 +209,9 @@
         swap: Math.max(0, num(raw.cooldowns && raw.cooldowns.swap, 0)),
         erase: Math.max(0, num(raw.cooldowns && raw.cooldowns.erase, 0))
       },
+      keepKeys: GF.engine && GF.engine.sanitizeKeepKeys
+        ? GF.engine.sanitizeKeepKeys(raw.keepKeys, null)
+        : [],
       stats: {
         highestExpEver: Math.max(runHighest, Math.floor(num(statsIn.highestExpEver, runHighest))),
         totalMerges: Math.max(0, num(statsIn.totalMerges, 0)),

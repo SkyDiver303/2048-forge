@@ -102,6 +102,10 @@
       if (board && E.stoke(state, board)) UI.refresh();
     },
     buyAether: function (key) { return E.buyAether(state, key); },
+    setKeepKeys: function (keys) {
+      E.setKeepKeys(state, keys);
+      persist();
+    },
     unlock: function () {
       const board = E.unlockBoard(state, rng);
       if (!board) return;

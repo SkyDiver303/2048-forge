@@ -407,5 +407,35 @@
     assert(later !== still, 'auto resumes after the selection ends');
   })();
 
+  (function keepAGlobalPersistsAndApplies() {
+    const state = fresh(7);
+    assertEqual(E.keystonesUnlocked(state), false, 'fresh forge has not unlocked keystones');
+    state.totalFlux = B.AETHER_DIV * 8;
+    state.aetherUpgrades.keep = 2;
+    state.global.ledger = 1;
+    state.global.conduit = 4;
+    state.global.sparkManual = 1;
+    state.keystoneUps = { lumpOven: 1 };
+    E.setKeepKeys(state, ['conduit', 'ledger', 'sparkManual']);
+    assertEqual(state.keepKeys.join(','), 'conduit,ledger', 'keep level 2 stores two keys');
+    const paid = E.prestige(state, mulberry32(7));
+    assert(paid && paid.total === 2, 'prestige pays');
+    assertEqual(state.global.conduit, 4, 'chosen conduit stays');
+    assertEqual(state.global.ledger, 1, 'chosen ledger stays');
+    assertEqual(state.global.sparkManual, 0, 'an unchosen global resets');
+    assertEqual(state.keystoneUps.lumpOven, 1, 'keystone purchases still stay');
+    assertEqual(state.keepKeys.join(','), 'conduit,ledger', 'the keep choice survives prestige');
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save keep keys');
+    const loaded = S.load(mem);
+    assertEqual((loaded.keepKeys || []).join(','), 'conduit,ledger', 'keep keys reload');
+    loaded.totalFlux = B.AETHER_DIV * 27;
+    const again = E.prestige(loaded, mulberry32(8));
+    assert(again && again.total > 0, 'second prestige pays');
+    assertEqual(loaded.global.conduit, 4, 'saved keep choice still applies');
+    assertEqual(loaded.global.ledger, 1, 'second kept global still applies');
+    assertEqual(E.keystonesUnlocked(loaded), true, 'keystone purchases keep the currency unlocked');
+  })();
+
   console.log('  assertions held');
 })();
