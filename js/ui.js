@@ -1159,8 +1159,10 @@
       host.appendChild(h('p', '', 'The prestige page opens only from the Prestige button, and that button appears only when a prestige is ready. There is no other way into the shop during a run. After you prestige you can stay on the page to spend Aether, then Return to Forge. Prestige upgrades show level/max, such as 12/40. Keep a Global lets you pick which owned globals survive the reset, up to 3. That choice stays until you change it.'));
       host.appendChild(h('h3', '', 'Full board'));
       host.appendChild(h('p', '', 'When a board has no empty cell, and it was not already full, you gain ' + B().KEYSTONE_NAME + ' (1, plus 1 more per 2048-sized exponent) and the sum of the faces is added to that board’s income until you prestige. Filling again within 90 seconds does not pay twice.'));
+      host.appendChild(h('h3', '', 'Unlocking boards'));
+      host.appendChild(h('p', '', 'The next board opens in order for Flux alone. There is no tile requirement. The button shows the price.'));
       host.appendChild(h('h3', '', 'Jam'));
-      host.appendChild(h('p', '', 'If no slide is legal, every tile of the highest value is removed, then 25% of what remains is removed at random. Crown Works removes another 10%. Jam Insurance, a prestige upgrade, refunds 10% at the first level and rises by 5% each level up to 80%.'));
+      host.appendChild(h('p', '', 'If no slide is legal, about one third of the tiles on that board are removed at random: floor(tileCount / 3), at least 1. Crown Works uses that same scrap. If the board is emptied, one 2 is placed. Jam Insurance is a prestige upgrade. Cover starts at 10% and rises by 5% each level, up to 80%. Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).'));
       host.appendChild(h('h3', '', 'Hot ingot'));
       host.appendChild(h('p', '', 'About once every 10 minutes. Lucky Hour makes that up to 50% sooner. Click for a frenzy, a 15 minute payout, a hot kiln, or extra tiles on the lines.'));
       host.appendChild(h('h3', '', 'Board tools'));
