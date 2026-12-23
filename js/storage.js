@@ -155,10 +155,26 @@
     let theme = settingsIn.theme && themeIds[settingsIn.theme] ? settingsIn.theme : 'classic';
     if (themeIds[theme].need > aetherUpgrades.palette) theme = 'classic';
     const images = [];
-    if (Array.isArray(settingsIn.tileImages) && aetherUpgrades.palette >= 5) {
-      for (let i = 0; i < settingsIn.tileImages.length && images.length < 6; i++) {
-        const img = settingsIn.tileImages[i];
-        if (typeof img === 'string' && img.indexOf('data:image/') === 0 && img.length < 80000) images.push(img);
+    if (aetherUpgrades.palette >= 5) {
+      const srcList = Array.isArray(settingsIn.tileImages) ? settingsIn.tileImages : [];
+      const seenExp = {};
+      for (let i = 0; i < srcList.length && images.length < 16; i++) {
+        const item = srcList[i];
+        let src = '';
+        let exp = 0;
+        let pixel = false;
+        if (typeof item === 'string') {
+          src = item;
+          exp = i + 1;
+        } else if (item && typeof item === 'object') {
+          src = item.src;
+          exp = intClamp(item.exp, 1, 30, i + 1);
+          pixel = !!item.pixel;
+        }
+        if (typeof src !== 'string' || src.indexOf('data:image/') !== 0 || src.length > 220000) continue;
+        if (seenExp[exp]) continue;
+        seenExp[exp] = 1;
+        images.push({ exp: exp, src: src, pixel: pixel });
       }
     }
     const focused = boards.some(function (b) { return b.id === raw.focused; }) ? raw.focused : boards[0].id;

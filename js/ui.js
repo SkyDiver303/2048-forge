@@ -833,31 +833,154 @@
       sw.appendChild(b);
     });
     rootEl.appendChild(sw);
-    if ((s.aetherUpgrades.palette || 0) >= 5) {
-      const file = h('input');
-      file.type = 'file';
-      file.accept = 'image/*';
-      file.addEventListener('change', function () {
-        const f = file.files && file.files[0];
-        if (!f) return;
-        const reader = new FileReader();
-        reader.onload = function () {
-          const img = new Image();
-          img.onload = function () {
-            const canvas = document.createElement('canvas');
-            canvas.width = 48; canvas.height = 48;
-            canvas.getContext('2d').drawImage(img, 0, 0, 48, 48);
-            api.addTileImage(canvas.toDataURL('image/jpeg', 0.7));
-            paintPrestigePage();
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(f);
-      });
-      const lab = h('label', '', 'Upload a tile image (kept in this browser). ');
-      lab.appendChild(file);
-      rootEl.appendChild(lab);
+    if ((s.aetherUpgrades.palette || 0) >= 5) paintTileUpload(rootEl, function () { paintPrestigePage(); });
+  }
+
+  function tileImageSize() {
+    let minSize = 8;
+    state().boards.forEach(function (board) {
+      if (board.size < minSize) minSize = board.size;
+    });
+    if (minSize <= 4) return 128;
+    if (minSize <= 6) return 96;
+    return 64;
+  }
+
+  function looksLikePixelArt(img) {
+    if (img.width <= 64 && img.height <= 64) return true;
+    const canvas = document.createElement('canvas');
+    const w = Math.min(32, img.width);
+    const h = Math.min(32, img.height);
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const seen = {};
+    let unique = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      const key = data[i] + ',' + data[i + 1] + ',' + data[i + 2];
+      if (!seen[key]) {
+        seen[key] = 1;
+        unique += 1;
+        if (unique > 40) return false;
+      }
     }
+    return true;
+  }
+
+  function drawCover(ctx, img, size, pixel) {
+    const scale = Math.max(size / img.width, size / img.height);
+    const w = img.width * scale;
+    const h = img.height * scale;
+    ctx.imageSmoothingEnabled = !pixel;
+    if (!pixel) ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  }
+
+  function renderTileImage(img, size, pixel) {
+    let source = img;
+    if (!pixel && (img.width > size * 2 || img.height > size * 2)) {
+      let w = img.width;
+      let h = img.height;
+      let current = img;
+      while (w > size * 2 || h > size * 2) {
+        w = Math.max(size, Math.round(w / 2));
+        h = Math.max(size, Math.round(h / 2));
+        const step = document.createElement('canvas');
+        step.width = w;
+        step.height = h;
+        const sctx = step.getContext('2d');
+        sctx.imageSmoothingEnabled = true;
+        sctx.imageSmoothingQuality = 'high';
+        sctx.drawImage(current, 0, 0, w, h);
+        current = step;
+      }
+      source = current;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    drawCover(canvas.getContext('2d'), source, size, pixel);
+    return canvas.toDataURL(pixel ? 'image/png' : 'image/jpeg', 0.88);
+  }
+
+  function paintTileUpload(host, refresh) {
+    const s = state();
+    const box = h('div', 'tile-upload');
+    box.appendChild(h('h3', '', 'Custom tile images'));
+    box.appendChild(h('p', '', 'Choose the tile number this image replaces, then pick a file. Images stay in this browser’s save.'));
+    const row = h('div', 'tile-upload-row');
+    const pick = h('select');
+    pick.id = 'tile-image-exp';
+    for (let exp = 1; exp <= 16; exp++) {
+      const opt = h('option', '', F().formatTile(exp, s.settings.notation));
+      opt.value = String(exp);
+      pick.appendChild(opt);
+    }
+    const file = h('input');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.id = 'tile-image-file';
+    const status = h('p', 'sub', (s.settings.tileImages && s.settings.tileImages.length) ? (s.settings.tileImages.length + ' image' + (s.settings.tileImages.length === 1 ? '' : 's') + ' saved.') : 'No image selected.');
+    file.addEventListener('change', function () {
+      const chosen = file.files && file.files[0];
+      if (!chosen) {
+        status.textContent = 'No image selected.';
+        return;
+      }
+      status.textContent = 'Reading ' + chosen.name + '…';
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const pixel = looksLikePixelArt(img);
+          const url = renderTileImage(img, tileImageSize(), pixel);
+          const ok = api.addTileImage(url, Number(pick.value), pixel);
+          status.textContent = ok ? ('Saved for tile ' + F().formatTile(Number(pick.value), s.settings.notation) + '.') : 'Could not save that image.';
+          refresh();
+        };
+        img.onerror = function () { status.textContent = 'Could not read that image.'; };
+        img.src = reader.result;
+      };
+      reader.onerror = function () { status.textContent = 'Could not read that file.'; };
+      reader.readAsDataURL(chosen);
+    });
+    row.appendChild(pick);
+    row.appendChild(file);
+    box.appendChild(row);
+    box.appendChild(status);
+    (s.settings.tileImages || []).forEach(function (item, index) {
+      if (!item || typeof item === 'string') return;
+      const line = h('div', 'tile-upload-row');
+      const thumb = h('img');
+      thumb.src = item.src;
+      thumb.alt = '';
+      if (item.pixel) thumb.className = 'pixel-face';
+      const sel = h('select');
+      for (let exp = 1; exp <= 16; exp++) {
+        const opt = h('option', '', F().formatTile(exp, s.settings.notation));
+        opt.value = String(exp);
+        if (item.exp === exp) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener('change', function () {
+        api.setTileImageExp(index, Number(sel.value));
+        refresh();
+      });
+      const del = h('button', '', 'Remove');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        api.removeTileImage(index);
+        refresh();
+      });
+      line.appendChild(thumb);
+      line.appendChild(sel);
+      line.appendChild(del);
+      box.appendChild(line);
+    });
+    host.appendChild(box);
   }
 
   function paintStatsPage() {
@@ -1263,6 +1386,7 @@
     });
     wrap.appendChild(sw);
     if ((s.aetherUpgrades.palette || 0) < 5) wrap.appendChild(h('p', '', 'More themes, and tile images, are prestige upgrades.'));
+    else paintTileUpload(wrap, function () { closeModal(); showThemes(); });
     const done = h('button', 'primary', 'Close');
     done.type = 'button';
     done.addEventListener('click', closeModal);
