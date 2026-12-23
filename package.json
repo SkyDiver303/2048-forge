@@ -1,0 +1,16 @@
+{
+  "name": "2048-forge",
+  "private": true,
+  "version": "3.0.0",
+  "description": "2048 Forge — a hand kiln and automated 2048 lines.",
+  "scripts": {
+    "test": "node tests/run.js",
+    "sim": "node scripts/balance-sim.js",
+    "build": "node scripts/build.js",
+    "lint": "eslint js tests scripts",
+    "start": "python3 -m http.server 8080"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5"
+  }
+}

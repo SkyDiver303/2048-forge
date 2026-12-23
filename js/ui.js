@@ -1,0 +1,1280 @@
+/* 2048 Forge interface. Sharp paper, brass rules, boards on the left. */
+(function (root) {
+  'use strict';
+
+  const GF = root.GF || (root.GF = {});
+  let api = null;
+  let els = {};
+  let field = null;
+  let tab = 'board';
+  let page = 'forge';
+  let animating = new Set();
+  let tipAnchor = null;
+  let lastBoardSig = '';
+
+  function E() { return GF.engine; }
+  function B() { return GF.balance; }
+  function F() { return GF.format; }
+  function state() { return api.getState(); }
+  function money(n) { return F().formatNumber(n, state().settings.notation); }
+  function reduced() { return !!(state().settings.reducedMotion || state().perfLow); }
+
+  function iconEl(id) {
+    const wrap = h('span', 'ico');
+    wrap.innerHTML = GF.registry.icons.svg(id || 'flux');
+    return wrap;
+  }
+
+  function named(text) {
+    return String(text || '').replace(/\{name\}/g, B().KEYSTONE_NAME);
+  }
+
+  function h(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function mount(app, gameApi) {
+    api = gameApi;
+    app.innerHTML = '';
+    const canvas = h('canvas');
+    canvas.id = 'fx';
+    app.appendChild(canvas);
+    field = new GF.particles.Field(canvas);
+    field.resize();
+    root.addEventListener('resize', function () { field.resize(); fitAll(); });
+
+    const bar = h('header', 'topbar');
+    bar.innerHTML =
+      '<div class="logo"><div class="mark" aria-hidden="true">2048</div><div><h1>2048 Forge</h1><p>Hand kiln and lines</p></div></div>' +
+      '<div class="flux-block"><div class="flux" id="flux">0</div><div class="flux-caption" id="flux-cap">Flux</div>' +
+      '<button class="rate" id="rate" type="button" data-tip="rate">+0/s</button></div>' +
+      '<div class="top-actions">' +
+      '<span class="meter" id="meter" hidden><i id="meter-bar"></i></span>' +
+      '<button class="aether-pill" id="aether-btn" type="button"></button>' +
+      '<button class="bar-btn primary" id="prestige-btn" type="button">Prestige</button>' +
+      '<button class="bar-btn" id="stats-btn" type="button">Stats</button>' +
+      '<button class="bar-btn" id="achieve-btn" type="button">Achievements</button>' +
+      '<button class="bar-btn" id="wiki-btn" type="button">Wiki</button>' +
+      '<button class="bar-btn" id="theme-btn" type="button">Themes</button>' +
+      '<button class="bar-btn" id="settings-btn" type="button" aria-label="Settings">Set</button>' +
+      '</div>';
+    app.appendChild(bar);
+
+    const forge = h('div', 'layout');
+    forge.id = 'forge';
+    forge.innerHTML = '<section class="boards" id="boards"></section><aside class="side" id="side"></aside>';
+    app.appendChild(forge);
+
+    const prestige = h('div', 'page');
+    prestige.id = 'prestige-page';
+    prestige.hidden = true;
+    app.appendChild(prestige);
+    const stats = h('div', 'page');
+    stats.id = 'stats-page';
+    stats.hidden = true;
+    app.appendChild(stats);
+
+    const tip = h('div', 'tooltip');
+    tip.hidden = true;
+    app.appendChild(tip);
+    const modalBack = h('div', 'modal-back');
+    modalBack.hidden = true;
+    modalBack.appendChild(h('div', 'modal'));
+    app.appendChild(modalBack);
+    const toasts = h('div', 'toasts');
+    toasts.setAttribute('aria-live', 'polite');
+    app.appendChild(toasts);
+    const ingot = h('button', 'ingot');
+    ingot.type = 'button';
+    ingot.hidden = true;
+    app.appendChild(ingot);
+
+    bar.querySelector('#flux-cap').prepend(iconEl('flux'));
+    els = {
+      app: app, flux: bar.querySelector('#flux'), rate: bar.querySelector('#rate'),
+      aether: bar.querySelector('#aether-btn'), prestigeBtn: bar.querySelector('#prestige-btn'),
+      boards: forge.querySelector('#boards'), side: forge.querySelector('#side'),
+      forge: forge, prestige: prestige, stats: stats, tip: tip,
+      modalBack: modalBack, modal: modalBack.querySelector('.modal'),
+      toasts: toasts, ingot: ingot
+    };
+
+    bar.querySelector('#aether-btn').addEventListener('click', showPrestige);
+    els.prestigeBtn.addEventListener('click', showPrestige);
+    bar.querySelector('#stats-btn').addEventListener('click', showStats);
+    bar.querySelector('#achieve-btn').addEventListener('click', showAchievements);
+    bar.querySelector('#wiki-btn').addEventListener('click', showWiki);
+    bar.querySelector('#theme-btn').addEventListener('click', showThemes);
+    bar.querySelector('#settings-btn').addEventListener('click', showSettings);
+    ingot.addEventListener('click', function () { api.clickGolden(); });
+    modalBack.addEventListener('click', function (e) { if (e.target === modalBack) closeModal(); });
+    document.addEventListener('mouseover', function (e) {
+      const anchor = e.target.closest && e.target.closest('[data-tip]');
+      if (anchor) showTip(anchor);
+    });
+    document.addEventListener('mouseout', function (e) {
+      const anchor = e.target.closest && e.target.closest('[data-tip]');
+      if (anchor && tipAnchor === anchor) hideTip();
+    });
+    els.boards.addEventListener('click', onBoardClick);
+    els.boards.addEventListener('touchstart', onTouchStart, { passive: true });
+    els.boards.addEventListener('touchend', onTouchEnd, { passive: true });
+  }
+
+  function showForge() {
+    page = 'forge';
+    els.forge.hidden = false;
+    els.prestige.hidden = true;
+    els.stats.hidden = true;
+    const extra = document.getElementById('extra-page');
+    if (extra) extra.hidden = true;
+    lastBoardSig = '';
+    refresh();
+  }
+
+  function showPrestige() {
+    page = 'prestige';
+    els.forge.hidden = true;
+    els.stats.hidden = true;
+    els.prestige.hidden = false;
+    paintPrestigePage();
+  }
+
+  function showStats() {
+    page = 'stats';
+    els.forge.hidden = true;
+    els.prestige.hidden = true;
+    els.stats.hidden = false;
+    paintStatsPage();
+  }
+
+  function boardSig(s) {
+    const ups = s.aetherUpgrades || {};
+    return s.boards.map(function (b) {
+      return b.id + ':' + b.size + ':' + (b.collapsed ? 1 : 0) + ':' + b.index;
+    }).join('|') + '>' + s.focused + ':t' + (ups.undo || 0) + (ups.swap || 0) + (ups.erase || 0);
+  }
+
+  function rebuildBoards() {
+    const s = state();
+    els.boards.innerHTML = '';
+    s.boards.forEach(function (board) {
+      const def = B().def(board.index);
+      const card = h('article', 'board' + (board.collapsed ? ' collapsed' : ''));
+      card.dataset.id = String(board.id);
+      card.dataset.i = String(board.index);
+      card.dataset.band = String(def.band);
+      if (def.accent) card.style.setProperty('--accent', def.accent);
+      const head = h('button', 'board-head');
+      head.type = 'button';
+      head.appendChild(h('span', 'chev', board.collapsed ? '+' : '–'));
+      head.appendChild(iconEl(def.icon));
+      const titles = h('span');
+      titles.appendChild(h('h2', '', def.name));
+      head.appendChild(titles);
+      const meta = h('span', 'meta');
+      meta.appendChild(h('span', 'stamp', ''));
+      meta.appendChild(h('span', '', ''));
+      meta.appendChild(h('span', '', ''));
+      meta.children[1].dataset.role = 'best';
+      meta.children[2].dataset.role = 'inc';
+      meta.children[0].dataset.role = 'stamp';
+      head.appendChild(meta);
+      card.appendChild(head);
+      const body = h('div', 'board-body');
+      if (board.index === 0) {
+        const heat = h('div', 'heat');
+        heat.dataset.role = 'heat';
+        body.appendChild(heat);
+      }
+      const info = h('button', 'info', 'i');
+      info.type = 'button';
+      info.dataset.tip = 'board:' + board.index;
+      info.addEventListener('click', function (e) { e.stopPropagation(); toggleTip(info); });
+      body.appendChild(info);
+      if ((board.upgrades.stoke || 0) > 0) {
+        const stoke = h('button', '', 'Stoke');
+        stoke.type = 'button';
+        stoke.dataset.stoke = String(board.id);
+        stoke.addEventListener('click', function () { api.stoke(board.id); });
+        body.appendChild(stoke);
+      }
+      if (board.index !== 0) {
+        const dirs = h('div', 'dirs');
+        [['up', '↑'], ['left', '←'], ['down', '↓'], ['right', '→'], ['auto', 'Auto']].forEach(function (pair) {
+          const b = h('button', 'dir', pair[1]);
+          b.type = 'button';
+          b.dataset.mode = pair[0];
+          b.dataset.tip = 'mode:' + pair[0];
+          dirs.appendChild(b);
+        });
+        body.appendChild(dirs);
+      }
+      const tools = h('div', 'tools');
+      tools.dataset.role = 'tools';
+      body.appendChild(tools);
+      const chips = h('div', 'chips');
+      chips.dataset.role = 'values';
+      chips.hidden = true;
+      body.appendChild(chips);
+      const grid = h('div', 'grid');
+      grid.dataset.board = String(board.id);
+      grid.appendChild(h('div', 'cell-layer'));
+      grid.appendChild(h('div', 'tile-layer'));
+      body.appendChild(grid);
+      card.appendChild(body);
+      els.boards.appendChild(card);
+      buildCells(grid, board.size);
+      if (!board.collapsed) reconcile(board);
+    });
+    lastBoardSig = boardSig(s);
+    fitAll();
+    animating = new Set();
+  }
+
+  function buildCells(grid, n) {
+    grid.style.setProperty('--n', String(n));
+    grid.dataset.n = String(n);
+    grid.classList.toggle('dense', n >= 7);
+    const layer = grid.querySelector('.cell-layer');
+    layer.innerHTML = '';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const cell = h('div', 'cell');
+        cell.style.setProperty('--r', r);
+        cell.style.setProperty('--c', c);
+        layer.appendChild(cell);
+      }
+    }
+  }
+
+  function cardEl(id) { return els.boards.querySelector('.board[data-id="' + id + '"]'); }
+  function gridEl(id) {
+    const card = cardEl(id);
+    return card ? card.querySelector('.grid') : null;
+  }
+
+  function tileClass(board, tile) {
+    const exp = tile.exp;
+    let cls = 'tile e' + Math.min(exp, 11);
+    if (exp >= 12) cls += ' super';
+    if (tile.golden) cls += ' golden';
+    const images = state().settings.tileImages || [];
+    if (state().settings.theme === 'custom' && images.length && (state().aetherUpgrades.palette || 0) >= 5) {
+      cls += ' custom-face';
+    }
+    return cls;
+  }
+
+  function paintTile(el, board, tile, flags) {
+    const text = F().formatTile(tile.exp, state().settings.notation);
+    el.style.setProperty('--r', tile.r);
+    el.style.setProperty('--c', tile.c);
+    const pick = state().toolPick;
+    const marked = pick && pick.first === tile.id;
+    const sig = tile.exp + '|' + (tile.golden ? 1 : 0) + '|' + text + '|' + state().settings.theme + '|' + (marked ? 1 : 0);
+    if (el.dataset.sig === sig && !(flags && (flags.pop || flags.spawn))) return;
+    el.dataset.sig = sig;
+    el.className = tileClass(board, tile) + (marked ? ' marked' : '');
+    el.dataset.d = String(Math.min(8, text.length));
+    el.replaceChildren();
+    const label = h('span', 'label', text);
+    el.appendChild(label);
+    if (tile.golden) el.appendChild(h('span', 'star', '✦'));
+    const images = state().settings.tileImages || [];
+    if (el.classList.contains('custom-face')) {
+      el.style.backgroundImage = 'url(' + images[tile.exp % images.length] + ')';
+    } else el.style.backgroundImage = '';
+    if (flags && flags.pop) el.classList.add('pop');
+    if ((flags && flags.spawn) || tile.fresh) el.classList.add('spawn');
+    if (tile.fresh) delete tile.fresh;
+  }
+
+  function reconcile(board, opts) {
+    opts = opts || {};
+    if (board.collapsed) return;
+    const grid = gridEl(board.id);
+    if (!grid) return;
+    if (Number(grid.dataset.n) !== board.size) buildCells(grid, board.size);
+    const layer = grid.querySelector('.tile-layer');
+    const existing = new Map();
+    Array.from(layer.children).forEach(function (el) { existing.set(el.dataset.id, el); });
+    const keep = new Set();
+    const popping = opts.popping || new Set();
+    const spawning = opts.spawning || new Set();
+    board.tiles.forEach(function (tile) {
+      const id = String(tile.id);
+      keep.add(id);
+      let el = existing.get(id);
+      const isNew = !el;
+      if (!el) {
+        el = h('div', 'tile');
+        el.dataset.id = id;
+        el.style.setProperty('--r', tile.r);
+        el.style.setProperty('--c', tile.c);
+        layer.appendChild(el);
+      }
+      paintTile(el, board, tile, { pop: popping.has(id), spawn: isNew && spawning.has(id) });
+    });
+    existing.forEach(function (el, id) {
+      if (keep.has(id)) return;
+      if (reduced()) el.remove();
+      else {
+        el.classList.add('despawn');
+        setTimeout(function () { el.remove(); }, 140);
+      }
+    });
+  }
+
+  function syncTiles() {
+    state().boards.forEach(function (board) {
+      if (!board.collapsed && !animating.has(board.id)) reconcile(board);
+    });
+  }
+
+  function flush(id) {
+    const grid = gridEl(id);
+    const board = E().findBoard(state(), id);
+    if (!grid || !board) return;
+    grid.dataset.token = 'x';
+    animating.delete(id);
+    grid.classList.add('no-trans');
+    reconcile(board);
+    void grid.offsetWidth;
+    grid.classList.remove('no-trans');
+  }
+
+  function nudge(id) {
+    const card = cardEl(id);
+    if (!card || reduced()) return;
+    card.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 160 });
+  }
+
+  function burst(grid, r, c) {
+    if (reduced() || !state().settings.particles || !field) return;
+    const layer = grid.querySelector('.tile-layer');
+    const rect = layer.getBoundingClientRect();
+    const n = Number(grid.dataset.n);
+    const gap = 8;
+    const tile = (rect.width - (n - 1) * gap) / n;
+    field.burst(rect.left + c * (tile + gap) + tile / 2, rect.top + r * (tile + gap) + tile / 2, ['#8a6232', '#edc22e', '#24180f'], 4);
+  }
+
+  function play(report) {
+    if (reduced()) { syncTiles(); return; }
+    const groups = new Map();
+    (report.packets || []).forEach(function (p) {
+      let g = groups.get(p.boardId);
+      if (!g) { g = { boardId: p.boardId, events: [], salvaged: [], spawn: null }; groups.set(p.boardId, g); }
+      if (p.events) g.events = g.events.concat(p.events);
+      if (p.salvaged) g.salvaged = g.salvaged.concat(p.salvaged);
+      if (p.spawn) g.spawn = p.spawn;
+    });
+    groups.forEach(function (g) {
+      const board = E().findBoard(state(), g.boardId);
+      const grid = gridEl(g.boardId);
+      if (!board || !grid || board.collapsed) return;
+      const moves = (g.events || []).filter(function (ev) { return ev.kind === 'slide' || ev.kind === 'merge'; });
+      if (!moves.length) {
+        const spawning = new Set();
+        if (g.spawn) spawning.add(String(g.spawn.id));
+        reconcile(board, { spawning: spawning });
+        return;
+      }
+      const token = String(Math.random());
+      grid.dataset.token = token;
+      animating.add(board.id);
+      const layer = grid.querySelector('.tile-layer');
+      moves.forEach(function (ev) {
+        const el = layer.querySelector('[data-id="' + ev.id + '"]');
+        if (el) { el.style.setProperty('--r', ev.toR); el.style.setProperty('--c', ev.toC); }
+        if (ev.kind === 'merge') {
+          const ghost = layer.querySelector('[data-id="' + ev.absorbedId + '"]');
+          if (ghost) { ghost.style.setProperty('--r', ev.toR); ghost.style.setProperty('--c', ev.toC); }
+        }
+      });
+      setTimeout(function () {
+        if (grid.dataset.token !== token) return;
+        animating.delete(board.id);
+        const popping = new Set();
+        (g.events || []).forEach(function (ev) {
+          if (ev.kind === 'merge') { popping.add(String(ev.id)); burst(grid, ev.toR, ev.toC); }
+        });
+        const spawning = new Set();
+        if (g.spawn) spawning.add(String(g.spawn.id));
+        reconcile(board, { popping: popping, spawning: spawning });
+      }, 110);
+    });
+  }
+
+  function fitAll() {
+    els.boards.querySelectorAll('.grid').forEach(function (grid) {
+      const layer = grid.querySelector('.tile-layer');
+      const w = layer.clientWidth || 0;
+      const n = Number(grid.dataset.n) || 4;
+      const gap = 8;
+      grid.style.setProperty('--tile', Math.max(12, (w - (n - 1) * gap) / n) + 'px');
+    });
+  }
+
+  function paintBoards() {
+    const s = state();
+    const champ = E().championIndex(s);
+    s.boards.forEach(function (board) {
+      const card = cardEl(board.id);
+      if (!card) return;
+      card.classList.toggle('selected', board.id === s.focused);
+      card.classList.toggle('collapsed', !!board.collapsed);
+      card.classList.toggle('champion', board.index === champ);
+      const chev = card.querySelector('.chev');
+      if (chev) chev.textContent = board.collapsed ? '+' : '–';
+      const info = E().boardIncome(s, board);
+      const best = card.querySelector('[data-role="best"]');
+      const inc = card.querySelector('[data-role="inc"]');
+      const stamp = card.querySelector('[data-role="stamp"]');
+      if (best) best.textContent = F().formatTile(board.highestExp || 1, s.settings.notation);
+      if (inc) inc.textContent = '+' + money(info.perSecond) + '/s';
+      if (stamp) stamp.textContent = board.id === s.focused ? 'SELECTED' : (board.index === champ ? 'CROWN' : '');
+      card.querySelectorAll('[data-mode]').forEach(function (btn) {
+        btn.setAttribute('aria-pressed', btn.dataset.mode === board.mode ? 'true' : 'false');
+        btn.classList.toggle('locked', btn.dataset.mode === 'auto' && (board.upgrades.auto || 0) < 1);
+      });
+      paintTools(card, board, s);
+      const heat = card.querySelector('[data-role="heat"]');
+      if (heat) {
+        heat.innerHTML = '';
+        heat.appendChild(h('b', '', 'Heat'));
+        const cap = B().heatCap(board);
+        for (let i = 0; i < cap; i++) {
+          const pip = h('i');
+          if (i < (board.heat || 0)) pip.className = 'on';
+          heat.appendChild(pip);
+        }
+      }
+    });
+  }
+
+  function toolLabel(s, key) {
+    const status = E().toolStatus(s, key);
+    if (!status) return '';
+    if (status.charges > 0) return '1';
+    return '0 · ' + F().formatDuration(status.left);
+  }
+
+  function paintTools(card, board, s) {
+    const row = card.querySelector('[data-role="tools"]');
+    if (!row) return;
+    const ups = s.aetherUpgrades || {};
+    const want = [];
+    if (ups.undo) want.push(['undo', 'Undo']);
+    if (ups.swap) want.push(['swap', 'Swap']);
+    if (ups.erase) want.push(['erase', 'Erase']);
+    const sig = want.map(function (pair) { return pair[0]; }).join(',');
+    if (row.dataset.sig !== sig) {
+      row.dataset.sig = sig;
+      row.innerHTML = '';
+      want.forEach(function (pair) {
+        const btn = h('button', 'tool');
+        btn.type = 'button';
+        btn.dataset.tool = pair[0];
+        btn.appendChild(iconEl(pair[0] === 'erase' ? 'del' : pair[0]));
+        btn.appendChild(h('span', '', pair[1]));
+        btn.appendChild(h('em', '', ''));
+        row.appendChild(btn);
+      });
+    }
+    const pick = s.toolPick;
+    row.querySelectorAll('[data-tool]').forEach(function (btn) {
+      const key = btn.dataset.tool;
+      const status = E().toolStatus(s, key);
+      const armed = pick && pick.kind === key && pick.boardId === board.id;
+      btn.querySelector('em').textContent = toolLabel(s, key);
+      const resting = status && status.charges < 1;
+      const noHist = key === 'undo' && !board.moveHist;
+      btn.disabled = !armed && (resting || noHist);
+      btn.setAttribute('aria-pressed', armed ? 'true' : 'false');
+    });
+    const chips = card.querySelector('[data-role="values"]');
+    if (!chips) return;
+    const erasing = pick && pick.kind === 'erase' && pick.boardId === board.id;
+    chips.hidden = !erasing;
+    if (!erasing) return;
+    const seen = {};
+    const exps = [];
+    board.tiles.forEach(function (t) {
+      if (!seen[t.exp]) { seen[t.exp] = 1; exps.push(t.exp); }
+    });
+    exps.sort(function (a, b) { return a - b; });
+    const csig = exps.join(',');
+    if (chips.dataset.sig === csig) return;
+    chips.dataset.sig = csig;
+    chips.innerHTML = '';
+    exps.forEach(function (exp) {
+      const b = h('button', 'chip', F().formatTile(exp));
+      b.type = 'button';
+      b.dataset.exp = String(exp);
+      chips.appendChild(b);
+    });
+  }
+
+  function focused() { return E().focusedBoard(state()); }
+
+  function paintSide() {
+    const s = state();
+    const board = focused();
+    const side = els.side;
+    const sig = (board ? board.id + ':' + JSON.stringify(board.upgrades) + ':' + board.size : '') + '|' + tab + '|' + JSON.stringify(s.global) + '|' + s.boards.length + '|' + s.aetherUpgrades.bulk;
+    if (side.dataset.sig === sig && side.childElementCount) {
+      paintAfford();
+      return;
+    }
+    side.dataset.sig = sig;
+    side.innerHTML = '';
+    const panel = h('div', 'panel');
+    const tabs = h('div', 'tabs');
+    ['board', 'forge'].forEach(function (name) {
+      const b = h('button', '', name === 'board' ? 'This board' : 'Forge');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', tab === name ? 'true' : 'false');
+      b.addEventListener('click', function () { tab = name; side.dataset.sig = ''; paintSide(); });
+      tabs.appendChild(b);
+    });
+    panel.appendChild(tabs);
+    if (tab === 'forge') paintGlobals(panel, s);
+    else paintBoardUps(panel, s, board);
+    side.appendChild(panel);
+  }
+
+  function paintBoardUps(panel, s, board) {
+    if (!board) return;
+    const def = B().def(board.index);
+    panel.appendChild(h('h2', '', def.name));
+    panel.appendChild(h('p', 'sub', def.blurb));
+    const list = board.index === 0 ? B().MANUAL_UPS : B().AUTO_UPS;
+    list.forEach(function (up) {
+      if (up.key === 'size' && B().sizeCap(board.index) <= 0) return;
+      panel.appendChild(upgradeRow(up.key, up.name, board));
+    });
+  }
+
+  function upgradeRow(key, name, board) {
+    const row = h('div', 'upgrade');
+    const buy = h('button', 'buy');
+    buy.type = 'button';
+    buy.dataset.tip = 'up:' + key;
+    buy.dataset.key = key;
+    const spec = (board.index === 0 ? B().MANUAL_UPS : B().AUTO_UPS).filter(function (u) { return u.key === key; })[0];
+    if (spec) buy.appendChild(iconEl(spec.icon));
+    buy.appendChild(h('span', 'up-name'));
+    buy.appendChild(h('span', 'up-now'));
+    buy.appendChild(h('span', 'up-cost'));
+    row.appendChild(buy);
+    const ups = state().aetherUpgrades;
+    [[10, 'bulk10', '10'], [50, 'bulk50', '50'], [100, 'bulk100', '100'], ['max', 'bulkMax', 'Max']].forEach(function (spec) {
+      if (key !== 'spawn' && key !== 'slide') return;
+      if (!ups[spec[1]]) return;
+      const max = h('button', 'max', spec[2]);
+      max.type = 'button';
+      max.addEventListener('click', function () { api.buy(board.id, key, spec[0]); });
+      row.appendChild(max);
+    });
+    buy.addEventListener('click', function () { api.buy(board.id, key, 1); });
+    fillUpgrade(buy, key, board);
+    return row;
+  }
+
+  function fillUpgrade(buy, key, board) {
+    const s = state();
+    const level = board.upgrades[key] || 0;
+    const price = B().upgradeCost(key, level, board.index, s);
+    const name = buy.querySelector('.up-name');
+    name.textContent = '';
+    name.appendChild(document.createTextNode(labelFor(key, board) + ' '));
+    const cap = (function () {
+      const list = B().MANUAL_UPS.concat(B().AUTO_UPS);
+      const found = list.filter(function (u) { return u.key === key; })[0];
+      return found && found.max ? found.max : null;
+    })();
+    name.appendChild(h('em', '', price == null ? 'MAX' : ('Lv ' + level + (cap ? '/' + cap : ''))));
+    buy.querySelector('.up-now').textContent = effectLine(key, board, s);
+    const cost = buy.querySelector('.up-cost');
+    const afford = price != null && s.flux >= price;
+    buy.disabled = price == null || !afford;
+    buy.classList.toggle('afford', afford);
+    cost.textContent = price == null ? 'Maxed' : money(price);
+    if (s.global && s.global.estimator && !afford && price != null && E().totalIncome(s) > 0) {
+      const eta = (price - s.flux) / E().totalIncome(s);
+      if (eta < 3600) cost.textContent += ' · ' + F().formatDuration(eta);
+    }
+  }
+
+  function labelFor(key, board) {
+    const list = board && board.index === 0 ? B().MANUAL_UPS : B().AUTO_UPS;
+    const found = list.filter(function (u) { return u.key === key; })[0];
+    return found ? found.name : key;
+  }
+
+  function effectLine(key, board, s) {
+    const level = board.upgrades[key] || 0;
+    if (key === 'spawn') return 'Every ' + F().formatSeconds(B().spawnInterval(level, board.index, s));
+    if (key === 'slide') return 'Every ' + F().formatSeconds(B().slideInterval(level, board.index, s));
+    if (key === 'smart') return B().smartText(level);
+    if (key === 'size') return board.size + '×' + board.size;
+    if (key === 'golden') return F().formatPct(B().goldenChance(level, board.index)) + ' golden';
+    if (key === 'auto') return B().smartText(level);
+    if (key === 'stoke') return 'Charges ' + (board.charges || 0) + '/' + level;
+    if (key === 'hands') return 'Burst ×' + (1 + 0.5 * level).toFixed(1);
+    if (key === 'bellows') return 'Heat cap ' + B().heatCap(board);
+    if (key === 'keen') return '+' + (6 * level) + '% chance of a 4';
+    return '';
+  }
+
+  function paintGlobals(panel, s) {
+    panel.appendChild(h('h2', '', 'This run'));
+    panel.appendChild(h('p', 'sub', 'Dashed rows are one-time. Solid rows repeat. Others stay hidden until you can nearly afford them.'));
+    const next = s.boards.length;
+    if (next < B().BOARD_CAP) {
+      const price = B().unlockCost(next, s.aetherUpgrades.charter || 0);
+      const gate = E().gateMet(s, next);
+      const nd = B().def(next);
+      const btn = h('button', 'wide once');
+      btn.type = 'button';
+      btn.appendChild(iconEl(nd.icon));
+      btn.appendChild(h('strong', '', 'Open ' + nd.name));
+      btn.appendChild(h('span', '', (gate ? '' : 'Need a ' + F().formatTile(nd.gateExp) + '. ') + money(price)));
+      btn.disabled = !gate || s.flux < price;
+      btn.dataset.price = String(price);
+      btn.dataset.gate = gate ? '1' : '0';
+      btn.classList.toggle('afford', gate && s.flux >= price);
+      btn.addEventListener('click', function () { api.unlock(); });
+      panel.appendChild(btn);
+    }
+    if (s.aetherUpgrades.buyAll) {
+      const all = h('button', 'wide', 'Buy all affordable globals');
+      all.type = 'button';
+      all.addEventListener('click', function () { api.buyAllGlobals(); });
+      panel.appendChild(all);
+    }
+    B().GLOBAL_UPS.forEach(function (up) {
+      if (!B().globalVisible(s, up)) return;
+      const level = up.pay === 'keystones' ? ((s.keystoneUps && s.keystoneUps[up.key]) || 0) : (s.global[up.key] || 0);
+      const price = B().globalCost(up.key, level);
+      const btn = h('button', 'wide' + (up.once ? ' once' : ''));
+      btn.type = 'button';
+      btn.dataset.tip = 'g:' + up.key;
+      btn.appendChild(iconEl(up.icon));
+      btn.appendChild(h('strong', '', up.name + (up.once ? '' : '  ' + level + (up.max ? '/' + up.max : ''))));
+      const unit = up.pay === 'keystones' ? B().KEYSTONE_NAME : 'Flux';
+      btn.appendChild(h('span', '', named(up.blurb) + (price == null ? ' Owned.' : ' ' + money(price) + ' ' + unit)));
+      const can = price != null && (up.pay === 'keystones' ? (s.keystones || 0) >= price : s.flux >= price);
+      btn.disabled = !can;
+      if (price != null && up.pay !== 'keystones') btn.dataset.price = String(price);
+      btn.classList.toggle('afford', can);
+      btn.addEventListener('click', function () { api.buyGlobal(up.key); });
+      panel.appendChild(btn);
+    });
+  }
+
+  function paintAfford() {
+    const s = state();
+    const board = focused();
+    if (!board || tab !== 'board') return;
+    els.side.querySelectorAll('.buy').forEach(function (buy) {
+      fillUpgrade(buy, buy.dataset.key, board);
+    });
+    els.side.querySelectorAll('.wide[data-price]').forEach(function (btn) {
+      const price = Number(btn.dataset.price);
+      const gate = btn.dataset.gate !== '0';
+      const afford = gate && s.flux >= price;
+      btn.disabled = !afford;
+      btn.classList.toggle('afford', afford);
+    });
+  }
+
+  function paintPrestigePage() {
+    const s = state();
+    const info = E().aetherBreakdown(s);
+    const rootEl = els.prestige;
+    rootEl.innerHTML = '';
+    const head = h('div', 'page-head');
+    head.appendChild(h('h2', '', 'Prestige'));
+    const back = h('button', 'primary', 'Return to Forge');
+    back.type = 'button';
+    back.addEventListener('click', showForge);
+    head.appendChild(back);
+    rootEl.appendChild(head);
+    rootEl.appendChild(h('p', '', 'Aether = floor((lifetime Flux / ' + F().formatNumber(B().AETHER_DIV) + ') ^ 1/3) minus Aether already claimed. Lifetime Flux is ' + money(s.totalFlux) + '.'));
+    const gain = h('div', 'offline-num', info.total > 0 ? '+' + info.total + ' Aether' : '0 Aether ready');
+    rootEl.appendChild(gain);
+    rootEl.appendChild(h('p', '', info.total > 0
+      ? 'Prestiging resets Flux, every line, and this run’s upgrades. Aether upgrades, themes, and lifetime Flux stay.'
+      : 'Next Aether at ' + money(info.nextAt) + ' lifetime Flux.'));
+    const go = h('button', 'primary', info.total > 0 ? 'Prestige for ' + info.total : 'Not enough lifetime Flux');
+    go.type = 'button';
+    go.disabled = info.total <= 0;
+    go.addEventListener('click', function () {
+      const paid = api.prestige();
+      if (paid) { toast('+' + paid.total + ' Aether'); paintPrestigePage(); }
+    });
+    rootEl.appendChild(go);
+    rootEl.appendChild(h('h3', '', 'Permanent upgrades'));
+    const grid = h('div', 'grid-ups');
+    B().AETHER_UPS.forEach(function (up) {
+      const level = s.aetherUpgrades[up.key] || 0;
+      const price = B().aetherCost(up.key, level);
+      const btn = h('button', 'wide');
+      btn.type = 'button';
+      btn.dataset.tip = 'a:' + up.key;
+      btn.appendChild(h('strong', '', up.name + (up.once ? '' : ' Lv ' + level)));
+      btn.appendChild(h('span', '', up.blurb));
+      const cost = h('span', '', price == null ? 'Owned' : price + ' Aether');
+      btn.appendChild(cost);
+      btn.disabled = price == null || s.aether < price;
+      btn.classList.toggle('afford', price != null && s.aether >= price);
+      btn.addEventListener('click', function () { api.buyAether(up.key); paintPrestigePage(); });
+      grid.appendChild(btn);
+    });
+    rootEl.appendChild(grid);
+    rootEl.appendChild(h('h3', '', 'Themes'));
+    const sw = h('div', 'swatches');
+    B().themesUnlocked(s.aetherUpgrades.palette || 0).forEach(function (theme) {
+      const b = h('button', 'swatch', theme.name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', s.settings.theme === theme.id ? 'true' : 'false');
+      b.addEventListener('click', function () { api.setSetting('theme', theme.id); paintPrestigePage(); });
+      sw.appendChild(b);
+    });
+    rootEl.appendChild(sw);
+    if ((s.aetherUpgrades.palette || 0) >= 5) {
+      const file = h('input');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.addEventListener('change', function () {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          const img = new Image();
+          img.onload = function () {
+            const canvas = document.createElement('canvas');
+            canvas.width = 48; canvas.height = 48;
+            canvas.getContext('2d').drawImage(img, 0, 0, 48, 48);
+            api.addTileImage(canvas.toDataURL('image/jpeg', 0.7));
+            paintPrestigePage();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(f);
+      });
+      const lab = h('label', '', 'Upload a tile image (kept in this browser). ');
+      lab.appendChild(file);
+      rootEl.appendChild(lab);
+    }
+  }
+
+  function paintStatsPage() {
+    const s = state();
+    const report = E().incomeReport(s);
+    const rootEl = els.stats;
+    rootEl.innerHTML = '';
+    const head = h('div', 'page-head');
+    head.appendChild(h('h2', '', 'Stats'));
+    const back = h('button', 'primary', 'Return to Forge');
+    back.type = 'button';
+    back.addEventListener('click', showForge);
+    head.appendChild(back);
+    rootEl.appendChild(head);
+    const rows = [
+      ['Flux / sec', '+' + money(report.perSecond) + '/s'],
+      ['Hand kiln own', '+' + money(report.own0) + '/s'],
+      ['Automated lines', '+' + money(report.auto) + '/s'],
+      ['Tithe to hand kiln', '+' + money(report.tithe) + '/s (' + F().formatPct(report.titheRate) + ')'],
+      ['This run', money(s.runFlux)],
+      ['Lifetime Flux', money(s.totalFlux)],
+      ['Aether held / claimed', money(s.aether) + ' / ' + money(s.totalAether)],
+      ['Prestiges', String(s.prestiges)],
+      ['Best tile ever', F().formatTile(s.stats.highestExpEver || 1, s.settings.notation)],
+      ['Best this run', F().formatTile(s.runHighest || 1, s.settings.notation)],
+      ['Time played', F().formatDuration(s.timePlayed)],
+      ['Merges', F().formatCount(s.stats.totalMerges)],
+      ['Hands-on slides', F().formatCount(s.stats.manualMoves)],
+      ['Golden tiles', F().formatCount(s.stats.goldensSpawned)],
+      ['Soft-locks', F().formatCount(s.stats.softLocks)],
+      ['Hot ingots hit / missed', s.stats.goldenClicked + ' / ' + s.stats.goldenMissed],
+      ['Offline speed', F().formatPct(B().offlineEff(s))],
+      ['Offline cap', F().formatDuration(B().offlineCap(s))],
+      ['Next ingot', state().goldenWindow > 0 ? 'On the bench' : F().formatDuration(Math.max(0, s.goldenGap - s.goldenAcc))]
+    ];
+    const table = h('table', 'stat-table');
+    rows.forEach(function (pair) {
+      const tr = h('tr');
+      tr.appendChild(h('td', '', pair[0]));
+      tr.appendChild(h('td', '', pair[1]));
+      table.appendChild(tr);
+    });
+    rootEl.appendChild(table);
+    rootEl.appendChild(h('h3', '', 'Boards'));
+    const boards = h('table', 'stat-table');
+    const hr = h('tr');
+    ['Board', 'Best', 'Flux/s'].forEach(function (name) { hr.appendChild(h('th', '', name)); });
+    boards.appendChild(hr);
+    report.parts.forEach(function (part) {
+      const tr = h('tr');
+      tr.appendChild(h('td', '', part.name));
+      const b = s.boards.filter(function (x) { return x.index === part.index; })[0];
+      tr.appendChild(h('td', '', F().formatTile(b.highestExp || 1, s.settings.notation)));
+      tr.appendChild(h('td', '', '+' + money(part.index === 0 ? part.perSecond + report.tithe : part.perSecond) + '/s'));
+      boards.appendChild(tr);
+    });
+    rootEl.appendChild(boards);
+    rootEl.appendChild(h('p', 'sub', 'Flux/s = (tile sum + highest × exponent × coefficient) × board scale × heat × golden × permanent multipliers. The hand kiln also receives the tithe.'));
+  }
+
+  function refresh() {
+    if (page !== 'forge') {
+      paintHud();
+      return;
+    }
+    const s = state();
+    if (boardSig(s) !== lastBoardSig) rebuildBoards();
+    paintBoards();
+    paintSide();
+    paintHud();
+  }
+
+  function paintHud() {
+    const s = state();
+    const info = E().aetherBreakdown(s);
+    els.flux.textContent = money(s.flux);
+    els.rate.textContent = '+' + money(E().totalIncome(s)) + '/s';
+    els.aether.replaceChildren(
+      iconEl('lump'), document.createTextNode(' ' + (s.keystones || 0) + ' ' + B().KEYSTONE_NAME + '   '),
+      iconEl('aether'), document.createTextNode(' ' + money(s.aether))
+    );
+    const meter = document.getElementById('meter');
+    if (meter) {
+      if (s.aetherUpgrades.meter) {
+        meter.hidden = false;
+        const info = E().aetherBreakdown(s);
+        const prev = B().fluxForAether(s.totalAether || 0);
+        const span = Math.max(1, info.nextAt - prev);
+        const pct = Math.max(0, Math.min(100, ((s.totalFlux - prev) / span) * 100));
+        document.getElementById('meter-bar').style.width = pct + '%';
+      } else meter.hidden = true;
+    }
+    els.prestigeBtn.textContent = info.total > 0 ? 'Prestige +' + info.total : 'Prestige';
+    document.body.dataset.theme = s.settings.theme || 'classic';
+    document.body.classList.toggle('reduce-motion', reduced());
+    document.body.classList.toggle('snap', !!s.perfLow);
+    if (s.goldenWindow > 0) {
+      els.ingot.hidden = false;
+      els.ingot.innerHTML = '<strong>Hot ingot</strong><span>Strike it. ' + Math.ceil(s.goldenWindow) + 's</span>';
+    } else els.ingot.hidden = true;
+  }
+
+  function frame(dt) {
+    if (field && state().settings.particles && !reduced()) field.tick(dt);
+    else if (field) field.clear();
+    paintHud();
+    if (page === 'forge') {
+      paintBoards();
+      if (tab === 'board') paintAfford();
+    }
+  }
+
+  function onBoardClick(e) {
+    const card = e.target.closest('.board');
+    if (!card) return;
+    const id = Number(card.dataset.id);
+    const toolBtn = e.target.closest('[data-tool]');
+    if (toolBtn) { api.useTool(id, toolBtn.dataset.tool); return; }
+    const chip = e.target.closest('[data-exp]');
+    if (chip) { api.eraseValue(id, Number(chip.dataset.exp)); return; }
+    const tile = e.target.closest('.tile');
+    if (tile && state().toolPick && state().toolPick.boardId === id) {
+      api.pickTile(id, Number(tile.dataset.id));
+      return;
+    }
+    const modeBtn = e.target.closest('[data-mode]');
+    if (modeBtn) { api.setMode(id, modeBtn.dataset.mode); return; }
+    if (e.target.closest('.chev')) { api.toggleCollapse(id); return; }
+    api.focus(id);
+  }
+
+  function onTouchStart(e) {
+    const grid = e.target.closest('.grid');
+    if (!grid || e.touches.length !== 1) return;
+    grid._sx = e.touches[0].clientX;
+    grid._sy = e.touches[0].clientY;
+  }
+
+  function onTouchEnd(e) {
+    const grid = e.target.closest('.grid');
+    if (!grid || grid._sx == null) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - grid._sx;
+    const dy = t.clientY - grid._sy;
+    grid._sx = null;
+    if (Math.hypot(dx, dy) < 28) return;
+    const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    api.manual(Number(grid.dataset.board), dir);
+  }
+
+  function showTip(anchor) {
+    const key = anchor.dataset.tip;
+    if (!key) return;
+    tipAnchor = anchor;
+    els.tip.replaceChildren(buildTip(key));
+    els.tip.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const w = els.tip.offsetWidth;
+    const hgt = els.tip.offsetHeight;
+    let left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
+    let top = rect.bottom + 6;
+    if (top + hgt > window.innerHeight) top = rect.top - hgt - 6;
+    els.tip.style.left = left + 'px';
+    els.tip.style.top = top + 'px';
+  }
+
+  function hideTip() { tipAnchor = null; els.tip.hidden = true; }
+  function toggleTip(anchor) {
+    if (tipAnchor === anchor && !els.tip.hidden) hideTip();
+    else showTip(anchor);
+  }
+
+  function buildTip(key) {
+    const s = state();
+    const board = focused();
+    const node = h('div');
+    function row(a, b) {
+      const line = h('div', 'tip-row');
+      line.appendChild(h('span', '', a));
+      line.appendChild(h('b', '', b));
+      node.appendChild(line);
+    }
+    if (key.indexOf('up:') === 0 && board) {
+      const id = key.slice(3);
+      const list = B().MANUAL_UPS.concat(B().AUTO_UPS);
+      const def = list.filter(function (u) { return u.key === id; })[0];
+      const level = board.upgrades[id] || 0;
+      const price = B().upgradeCost(id, level, board.index, s);
+      node.appendChild(h('h3', '', def ? def.name : id));
+      node.appendChild(h('p', '', def ? def.blurb : ''));
+      row('Now', effectLine(id, board, s));
+      const nextBoard = { index: board.index, size: board.size, upgrades: Object.assign({}, board.upgrades), heat: board.heat };
+      nextBoard.upgrades[id] = level + 1;
+      if (id === 'size') nextBoard.size += 1;
+      row('Next', price == null ? 'Maxed' : effectLine(id, nextBoard, s));
+      row('Cost', price == null ? '—' : money(price));
+      if (board.index > 0) row('Board price', F().formatMult(B().boardCostScale(board.index)) + ' this line');
+      return node;
+    }
+    if (key.indexOf('g:') === 0) {
+      const id = key.slice(2);
+      const def = B().GLOBAL_UPS.filter(function (u) { return u.key === id; })[0];
+      node.appendChild(h('h3', '', def.name));
+      node.appendChild(h('p', '', def.blurb));
+      const price = B().globalCost(id, s.global[id] || 0);
+      row('Cost', price == null ? 'Owned' : money(price));
+      return node;
+    }
+    if (key.indexOf('a:') === 0) {
+      const id = key.slice(2);
+      const def = B().AETHER_UPS.filter(function (u) { return u.key === id; })[0];
+      node.appendChild(h('h3', '', def.name));
+      node.appendChild(h('p', '', def.blurb));
+      const price = B().aetherCost(id, s.aetherUpgrades[id] || 0);
+      row('Cost', price == null ? 'Owned' : price + ' Aether');
+      return node;
+    }
+    if (key === 'rate') {
+      const report = E().incomeReport(s);
+      node.appendChild(h('h3', '', 'Flux per second'));
+      node.appendChild(h('p', '', 'Each board: (sum of tile faces, goldens multiplied, plus highest × exponent × coefficient) × scales. The hand kiln adds a cut of the automated lines.'));
+      row('Hand kiln', money(report.own0) + '/s');
+      row('Lines', money(report.auto) + '/s');
+      row('Tithe', money(report.tithe) + '/s');
+      row('Total', money(report.perSecond) + '/s');
+      return node;
+    }
+    if (key.indexOf('board:') === 0) {
+      const def = B().def(Number(key.slice(6)));
+      node.appendChild(h('h3', '', def.name));
+      node.appendChild(h('p', '', def.blurb));
+      return node;
+    }
+    if (key.indexOf('mode:') === 0) {
+      node.appendChild(h('h3', '', 'Auto'));
+      node.appendChild(h('p', '', 'Level 1 of Auto rotates directions. Higher levels pick better slides. There is no separate Cycle button. The Hand Kiln never automates.'));
+      return node;
+    }
+    node.appendChild(h('h3', '', '2048 Forge'));
+    return node;
+  }
+
+  function openModal(node) {
+    els.modal.replaceChildren(node);
+    els.modalBack.hidden = false;
+    const btn = els.modal.querySelector('button');
+    if (btn) btn.focus();
+  }
+  function closeModal() { els.modalBack.hidden = true; els.modal.replaceChildren(); }
+
+  function pageShell(title, painter) {
+    page = title;
+    els.forge.hidden = true;
+    els.prestige.hidden = true;
+    els.stats.hidden = true;
+    let host = document.getElementById('extra-page');
+    if (!host) {
+      host = h('div', 'page');
+      host.id = 'extra-page';
+      els.app.appendChild(host);
+    }
+    host.hidden = false;
+    host.innerHTML = '';
+    const head = h('div', 'page-head');
+    head.appendChild(h('h2', '', title));
+    const back = h('button', 'primary', 'Return to Forge');
+    back.type = 'button';
+    back.addEventListener('click', function () { host.hidden = true; showForge(); });
+    head.appendChild(back);
+    host.appendChild(head);
+    painter(host);
+  }
+
+  function showAchievements() {
+    const s = state();
+    pageShell('Achievements', function (host) {
+      const grid = h('div', 'grid-ups');
+      (GF.registry.achievements || []).forEach(function (a) {
+        const owned = s.achievements && s.achievements[a.id];
+        const card = h('div', 'wide' + (owned ? ' afford' : ''));
+        card.appendChild(iconEl(a.icon));
+        card.appendChild(h('strong', '', a.name));
+        card.appendChild(h('span', '', named(a.desc) + (owned ? ' Done.' : '')));
+        grid.appendChild(card);
+      });
+      host.appendChild(grid);
+    });
+  }
+
+  function showWiki() {
+    pageShell('Wiki', function (host) {
+      host.appendChild(h('p', '', 'Version V.04. ' + new Date().toISOString().slice(0, 10) + '.'));
+      host.appendChild(h('h3', '', 'Words'));
+      [
+        ['Flux', 'Soft currency from tiles, spent on this run. Resets on prestige.'],
+        [B().KEYSTONE_NAME, 'Persistent currency from filling a board. Not reset on prestige. Things bought with it stay.'],
+        ['Aether', 'Prestige currency from lifetime Flux. Not reset.'],
+        ['Baked income', 'Flat Flux per second added to one board when it fills. Lasts only until prestige.'],
+        ['Heat', 'Hand Kiln meter. Sliding raises it. A hot kiln earns much more.'],
+        ['Tithe', 'A cut of automated income paid to the Hand Kiln.'],
+        ['Auto', 'Level 1 rotates directions. Higher levels choose better moves.']
+      ].forEach(function (pair) {
+        host.appendChild(h('p', '', pair[0] + ': ' + pair[1]));
+      });
+      host.appendChild(h('h3', '', 'Flux'));
+      host.appendChild(h('p', '', 'Each second, a board earns (sum of tile faces, goldens multiplied, plus highest face × its exponent × a coefficient) times its multipliers, plus any baked income. Total Flux adds the Hand Kiln, every line, and the tithe once. See the Stats page for the live split.'));
+      host.appendChild(h('h3', '', 'Aether'));
+      host.appendChild(h('p', '', 'floor((lifetime Flux / ' + F().formatNumber(B().AETHER_DIV) + ') to the power 1/3) minus Aether already claimed. Lifetime Flux is never reset.'));
+      host.appendChild(h('h3', '', 'Full board'));
+      host.appendChild(h('p', '', 'When a board has no empty cell, and it was not already full, you gain ' + B().KEYSTONE_NAME + ' (1, plus 1 more per 2048-sized exponent) and the sum of the faces is added to that board’s income until you prestige. Filling again within 90 seconds does not pay twice.'));
+      host.appendChild(h('h3', '', 'Jam'));
+      host.appendChild(h('p', '', 'If no slide is legal, every tile of the highest value is removed, then 25% of what remains is removed at random. Crown Works removes another 10%. Jam Insurance, a prestige upgrade, refunds 10% at the first level and rises by 5% each level up to 80%.'));
+      host.appendChild(h('h3', '', 'Hot ingot'));
+      host.appendChild(h('p', '', 'About once every 10 minutes. Lucky Hour makes that up to 50% sooner. Click for a frenzy, a 15 minute payout, a hot kiln, or extra tiles on the lines.'));
+      host.appendChild(h('h3', '', 'Board tools'));
+      host.appendChild(h('p', '', 'Undo, Swap, and Erase are prestige upgrades. Once bought, each shows a pixel button on every board, including the Hand Kiln. The button shows 1 when a charge is ready, or 0 and the time left while it rests. Level 1 rests 24 hours. Levels 2 through 5 rest 12, 6, 3, and 1 hour. A charge is spent only when the tool succeeds. The rest time is saved and still applies after a reload or a prestige.'));
+      host.appendChild(h('p', '', 'Undo puts the selected board’s tiles back to how they were before the last slide, spawn, swap, or erase, and takes back the Flux that action paid. Passive income earned after that action stays. The button is disabled when that board has no stored move, or when the charge is resting.'));
+      host.appendChild(h('p', '', 'Swap: click the button, then two tiles. Their places exchange. Click the same tile again to clear the first pick. Click the button again, or press Esc, to cancel. Cancelling does not spend a charge. While a tool is waiting for a tile, that board does not auto-slide or auto-spawn, and arrow keys do not move it.'));
+      host.appendChild(h('p', '', 'Erase: click the button, then a tile or one of the value chips. Every tile of that value leaves the board. If that empties the board, one 2 is placed so the line can start again. Cancelling spends nothing.'));
+      host.appendChild(h('h3', '', 'Admin'));
+      host.appendChild(h('p', '', 'Settings has an Admin button for testing. It grants a large pile of Flux, 500 Aether, and 100 ' + B().KEYSTONE_NAME + ', and marks the save. It does not change the rules.'));
+      host.appendChild(h('h3', '', 'Saves'));
+      host.appendChild(h('p', '', 'The save key is forge2048-save-v3. A readable older forge save is migrated. A save that cannot be read is kept as a backup, and the previous good save is loaded when one exists. Settings can show that backup. A second open tab is warned and stops writing, so it does not replace the first tab’s save. ' + B().KEYSTONE_NAME + ', ' + B().KEYSTONE_NAME + ' purchases, Aether, and tool cooldowns are part of that save. Baked board income is not: it ends at prestige.'));
+      function section(title, rows) {
+        host.appendChild(h('h3', '', title));
+        const table = h('table', 'stat-table');
+        const hr = h('tr');
+        ['Name', 'Cap', 'Cost', 'What it does'].forEach(function (n) { hr.appendChild(h('th', '', n)); });
+        table.appendChild(hr);
+        rows.forEach(function (up) {
+          const tr = h('tr');
+          tr.appendChild(h('td', '', up.name));
+          tr.appendChild(h('td', '', up.once ? 'once' : String(up.max || '—')));
+          tr.appendChild(h('td', '', named(up.formula || '')));
+          tr.appendChild(h('td', '', named((up.effect || up.blurb || '') + (up.evolve ? ' ' + up.evolve : ''))));
+          table.appendChild(tr);
+        });
+        host.appendChild(table);
+      }
+      section('Local upgrades', GF.registry.local);
+      section('Global upgrades', GF.registry.global);
+      section('Prestige upgrades', GF.registry.prestige);
+      host.appendChild(h('h3', '', 'Boards'));
+      GF.registry.boards.forEach(function (b) {
+        host.appendChild(h('p', '', b.name + ': ' + b.blurb + (b.gateExp ? ' Needs a ' + F().formatTile(b.gateExp) + ' somewhere before it can be bought.' : '')));
+      });
+      host.appendChild(h('h3', '', 'Page themes'));
+      host.appendChild(h('p', '', B().THEMES.map(function (t) { return t.name; }).join(', ') + '. Palette Press unlocks them. The last level allows tile images uploaded from this browser.'));
+    });
+  }
+
+  function showThemes() {
+    const s = state();
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'Themes'));
+    const sw = h('div', 'swatches');
+    B().themesUnlocked(s.aetherUpgrades.palette || 0).forEach(function (theme) {
+      const b = h('button', 'swatch', theme.name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', s.settings.theme === theme.id ? 'true' : 'false');
+      b.addEventListener('click', function () { api.setSetting('theme', theme.id); closeModal(); });
+      sw.appendChild(b);
+    });
+    wrap.appendChild(sw);
+    if ((s.aetherUpgrades.palette || 0) < 5) wrap.appendChild(h('p', '', 'More themes, and tile images, are prestige upgrades.'));
+    const done = h('button', 'primary', 'Close');
+    done.type = 'button';
+    done.addEventListener('click', closeModal);
+    wrap.appendChild(h('div', 'actions')).appendChild(done);
+    openModal(wrap);
+  }
+
+  function showIntro() {
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'The hand kiln'));
+    wrap.appendChild(h('p', '', 'Slide with arrows, WASD, or a swipe. The kiln does not move itself. Heat it with your own hands and it out-earns a quiet line. A 2048 anywhere lets you open the first automated board.'));
+    wrap.appendChild(h('p', '', 'Lifetime Flux crystallizes into Aether. Prestige is slow, and it is supposed to be.'));
+    const go = h('button', 'primary', 'Light it');
+    go.type = 'button';
+    go.addEventListener('click', function () { api.dismissIntro(); closeModal(); });
+    wrap.appendChild(h('div', 'actions')).appendChild(go);
+    openModal(wrap);
+  }
+
+  function showOffline(report, away) {
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'Welcome back'));
+    const eff = report.efficiency != null ? report.efficiency : 1;
+    wrap.appendChild(h('p', '', 'You were away ' + F().formatDuration(away) + '. The forge worked at ' + F().formatPct(eff) + (report.capped ? ', up to the offline cap.' : '.')));
+    wrap.appendChild(h('div', 'offline-num', money(report.fluxGained)));
+    wrap.appendChild(h('p', '', 'Flux minted while you were gone.'));
+    const go = h('button', 'primary', 'Collect');
+    go.type = 'button';
+    go.addEventListener('click', closeModal);
+    wrap.appendChild(h('div', 'actions')).appendChild(go);
+    openModal(wrap);
+  }
+
+  function showSettings() {
+    const s = state();
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'Settings'));
+    function toggle(label, key) {
+      const row = h('label');
+      row.appendChild(document.createTextNode(label));
+      const box = h('input');
+      box.type = 'checkbox';
+      box.checked = key === 'particles' ? s.settings.particles !== false : !!s.settings[key];
+      box.addEventListener('change', function () { api.setSetting(key, box.checked); });
+      row.appendChild(box);
+      wrap.appendChild(row);
+    }
+    toggle('Sparks', 'particles');
+    toggle('Reduce motion', 'reducedMotion');
+    const note = h('label', '', 'Numbers ');
+    const sel = h('select');
+    [['aa', 'K M B T aa'], ['sci', 'Scientific after T']].forEach(function (opt) {
+      const o = h('option', '', opt[1]);
+      o.value = opt[0];
+      if (s.settings.notation === opt[0]) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', function () { api.setSetting('notation', sel.value); });
+    note.appendChild(sel);
+    wrap.appendChild(note);
+    const out = h('textarea');
+    out.readOnly = true;
+    out.value = api.exportSave();
+    wrap.appendChild(h('p', '', 'Export'));
+    wrap.appendChild(out);
+    const backup = api.corruptBackup && api.corruptBackup();
+    if (backup) {
+      wrap.appendChild(h('p', '', 'Unreadable save backup'));
+      const box = h('textarea');
+      box.readOnly = true;
+      box.value = backup;
+      wrap.appendChild(box);
+    }
+    const incoming = h('textarea');
+    incoming.placeholder = 'FORGE2:…';
+    wrap.appendChild(h('p', '', 'Import'));
+    wrap.appendChild(incoming);
+    const err = h('p', 'error', '');
+    wrap.appendChild(err);
+    const actions = h('div', 'actions');
+    const save = h('button', '', 'Save now');
+    save.type = 'button';
+    save.addEventListener('click', function () { api.save(); });
+    const load = h('button', '', 'Import');
+    load.type = 'button';
+    load.addEventListener('click', function () {
+      try { api.importSave(incoming.value); err.textContent = ''; closeModal(); }
+      catch (e) { err.textContent = e.message || 'Could not import'; }
+    });
+    const admin = h('button', '', 'Admin');
+    admin.type = 'button';
+    admin.addEventListener('click', function () { api.admin(); closeModal(); });
+    const wipe = h('button', 'danger', 'Hard reset');
+    wipe.type = 'button';
+    wipe.addEventListener('click', confirmReset);
+    const done = h('button', 'primary', 'Close');
+    done.type = 'button';
+    done.addEventListener('click', closeModal);
+    [save, load, admin, wipe, done].forEach(function (b) { actions.appendChild(b); });
+    wrap.appendChild(actions);
+    openModal(wrap);
+  }
+
+  function confirmReset() {
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'Scrap the forge?'));
+    wrap.appendChild(h('p', '', 'This erases Flux, Aether, themes, and the save in this browser.'));
+    const actions = h('div', 'actions');
+    const yes = h('button', 'danger', 'Reset everything');
+    yes.type = 'button';
+    yes.addEventListener('click', function () { api.hardReset(); closeModal(); showForge(); });
+    const no = h('button', 'primary', 'Keep it');
+    no.type = 'button';
+    no.addEventListener('click', closeModal);
+    actions.appendChild(yes);
+    actions.appendChild(no);
+    wrap.appendChild(actions);
+    openModal(wrap);
+  }
+
+  function toast(text) {
+    const node = h('div', 'toast', text);
+    els.toasts.appendChild(node);
+    while (els.toasts.children.length > 3) els.toasts.firstChild.remove();
+    setTimeout(function () { node.remove(); }, 3200);
+  }
+
+  function applySettings() {
+    const s = state();
+    document.body.dataset.theme = s.settings.theme || 'classic';
+    document.body.classList.toggle('reduce-motion', !!s.settings.reducedMotion);
+  }
+
+  GF.ui = {
+    mount: mount, rebuildBoards: rebuildBoards, refresh: refresh, play: play, syncTiles: syncTiles,
+    flush: flush, nudge: nudge, frame: frame, toast: toast, showIntro: showIntro, showOffline: showOffline,
+    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal,
+    applySettings: applySettings
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

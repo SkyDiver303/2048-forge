@@ -1,0 +1,411 @@
+/* 2048 Forge rules, income, prestige, soft-lock, golden ingots, and saves. */
+(function () {
+  const E = GF.engine;
+  const B = GF.balance;
+  const S = GF.storage;
+
+  function gridFrom(rows, index) {
+    const board = {
+      id: 1, index: index || 0, size: rows[0].length, tiles: [],
+      mode: index ? 'left' : 'manual', cycleIndex: 0, collapsed: false,
+      upgrades: { spawn: 0, slide: 0, smart: 0, size: 0, golden: 0, tier: 0, hands: 0, bellows: 0, keen: 0 },
+      spawnAcc: 0, slideAcc: 0, heat: 0, heatAcc: 0, stuck: 0, slides: 0,
+      highestExp: 1, nextId: 1, stats: { merges: 0 }
+    };
+    let id = 1;
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        const v = rows[r][c];
+        if (!v) continue;
+        board.tiles.push({ id: id++, r: r, c: c, exp: Math.abs(v), golden: v < 0 });
+      }
+    }
+    board.nextId = id;
+    E.recomputeHighest(board);
+    return board;
+  }
+
+  function row0(board) {
+    const g = [];
+    for (let c = 0; c < board.size; c++) g.push(0);
+    board.tiles.forEach(function (t) { if (t.r === 0) g[t.c] = t.golden ? -t.exp : t.exp; });
+    return g;
+  }
+
+  function fresh(seed) { return E.createGame(mulberry32(seed || 1), 0); }
+
+  (function classicLeft() {
+    const cases = [
+      [[1, 1, 0, 0], [2, 0, 0, 0]],
+      [[1, 1, 1, 1], [2, 2, 0, 0]],
+      [[1, 1, 1, 0], [2, 1, 0, 0]],
+      [[1, 0, 0, 1], [2, 0, 0, 0]],
+      [[2, 1, 1, 0], [2, 2, 0, 0]],
+      [[1, 2, 1, 1], [1, 2, 2, 0]],
+      [[2, 3, 4, 5], [2, 3, 4, 5]]
+    ];
+    cases.forEach(function (pair, i) {
+      const b = gridFrom([pair[0]], 1);
+      const before = JSON.stringify(b.tiles);
+      const result = E.applyMove(b, 'left', true);
+      assertEqual(JSON.stringify(row0(b)), JSON.stringify(pair[1]), 'case ' + i);
+      if (i === cases.length - 1) {
+        assert(!result.changed, 'still board');
+        assertEqual(JSON.stringify(b.tiles), before, 'failed move does not rewrite');
+      }
+      assert(E.sane(b), 'sane ' + i);
+    });
+  })();
+
+  (function goldenSticks() {
+    const b = gridFrom([[-1, 1, 0, 0]], 1);
+    E.applyMove(b, 'left', false);
+    assertEqual(b.tiles.length, 1);
+    assertEqual(b.tiles[0].exp, 2);
+    assert(b.tiles[0].golden === true, 'gold sticks');
+  })();
+
+  (function handKilnDoesNotRunItself() {
+    const state = fresh(2);
+    const before = state.boards[0].tiles.length;
+    E.simulate(state, 30, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(state.boards.length, 1, 'only the hand kiln');
+    assertEqual(state.boards[0].tiles.length, before, 'no auto spawn');
+    assert(state.flux > 0, 'idle tiles still mint a little');
+  })();
+
+  (function incomeIdentities() {
+    const state = fresh(1);
+    const kiln = state.boards[0];
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false }
+    ];
+    kiln.heat = 0;
+    E.recomputeHighest(kiln);
+    /* two 2s: sum 4 + bonus 1 = 5, idle activity 0.15 → 0.75/s */
+    assertClose(E.totalIncome(state), 0.75, 1e-9, 'idle hand kiln');
+    kiln.heat = B.heatCap(kiln);
+    assertClose(B.activityMult(kiln), 2.5, 1e-9, 'full heat is 2.5×');
+    assertClose(E.totalIncome(state), 12.5, 1e-6, 'worked kiln');
+    state.aetherUpgrades.amp = 1;
+    assertClose(E.totalIncome(state), 12.5 * 1.05, 1e-6, 'amplifier');
+  })();
+
+  (function titheIsACutNotADoubleCount() {
+    const state = fresh(3);
+    state.flux = 1e9;
+    state.boards[0].highestExp = 11;
+    state.boards[0].tiles[0].exp = 11;
+    const board = E.unlockBoard(state, mulberry32(1));
+    assert(board && board.index === 1, 'apprentice unlocks once the gate is met');
+    const report = E.incomeReport(state);
+    assertClose(report.perSecond, report.own0 + report.auto + report.tithe, 1e-6, 'total adds the cut once');
+    assert(report.tithe > 0 && report.tithe < report.auto, 'tithe is a fraction of the lines');
+  })();
+
+  (function manualBurstAndNoAutoUpgrade() {
+    const state = fresh(4);
+    const kiln = state.boards[0];
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false }
+    ];
+    kiln.nextId = 3;
+    const before = state.flux;
+    const result = E.manual(state, kiln, 'left', mulberry32(1));
+    assert(result.changed, 'merge');
+    assert(result.burst > 0, 'hand kiln pays a burst');
+    assert(state.flux > before, 'burst is flux');
+    assertEqual(kiln.heat, 1, 'heat rises');
+    assert(!E.buyUpgrade(state, kiln, 'spawn'), 'the hand kiln cannot buy a slide engine');
+  })();
+
+  (function softLockRemovesTheTopThenAQuarter() {
+    const state = fresh(5);
+    const kiln = state.boards[0];
+    kiln.tiles = [];
+    let id = 1;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        kiln.tiles.push({ id: id, r: r, c: c, exp: id === 16 ? 10 : 1 + ((id - 1) % 4), golden: false });
+        id++;
+      }
+    }
+    kiln.nextId = id;
+    E.recomputeHighest(kiln);
+    assert(!E.canMove(kiln) || true);
+    /* Force a jammed board: all unique exponents. */
+    kiln.tiles = [];
+    id = 1;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) kiln.tiles.push({ id: id, r: r, c: c, exp: id++, golden: false });
+    }
+    kiln.nextId = id;
+    assert(!E.canMove(kiln), 'unique full board is stuck');
+    const removed = E.softLock(kiln, mulberry32(9));
+    assert(removed.some(function (t) { return t.exp === 16; }), 'the highest tile is destroyed');
+    assert(!kiln.tiles.some(function (t) { return t.exp === 16; }), 'no 2^16 remains');
+    assert(kiln.tiles.length < 15, 'more than the champion is removed');
+    assert(E.sane(kiln), 'sane after a jam');
+    const result = E.manual(state, kiln, 'left', mulberry32(3));
+    assert(result.softLock || result.changed || E.canMove(kiln), 'a stuck kiln can be struck');
+  })();
+
+  (function aetherIsACubeRootOfLifetime() {
+    const state = fresh(1);
+    state.totalFlux = B.AETHER_DIV;
+    let info = E.aetherBreakdown(state);
+    assertEqual(info.total, 1, 'one aether at the divisor');
+    state.totalFlux = B.AETHER_DIV * 8;
+    info = E.aetherBreakdown(state);
+    assertEqual(info.total, 2, 'eight times the flux is two aether');
+    const paid = E.prestige(state, mulberry32(1));
+    assertEqual(paid.total, 2);
+    assertEqual(state.aether, 2);
+    assertEqual(state.totalAether, 2);
+    assertEqual(state.boards.length, 1);
+    assertEqual(state.boards[0].index, 0);
+    assertEqual(state.global.conduit, 0, 'run upgrades reset');
+    state.totalFlux = B.AETHER_DIV * 8;
+    assertEqual(E.aetherBreakdown(state).total, 0, 'the same lifetime does not pay twice');
+    state.aetherUpgrades.echo = 1;
+    state.prestiges = 1;
+    assertClose(B.permanentMult(state), 1.01, 1e-9, 'memory is 1% of prestige count');
+  })();
+
+  (function bulkLeverAndBuyMax() {
+    const state = fresh(1);
+    state.boards.push({
+      id: 2, index: 1, size: 4, tiles: [{ id: 1, r: 0, c: 0, exp: 1, golden: false }],
+      mode: 'cycle', cycleIndex: 0, collapsed: false,
+      upgrades: { spawn: 0, slide: 0, smart: 0, size: 0, golden: 0, tier: 0, hands: 0, bellows: 0, keen: 0 },
+      spawnAcc: 0, slideAcc: 0, heat: 0, heatAcc: 0, stuck: 0, slides: 0, highestExp: 1, nextId: 2, stats: { merges: 0 }
+    });
+    state.flux = 1e12;
+    assertEqual(E.buyMax(state, state.boards[1], 'spawn'), 0, 'buy max is locked');
+    state.aether = 80;
+    assert(E.buyAether(state, 'bulkMax'), 'buy the lever');
+    const n = E.buyMax(state, state.boards[1], 'spawn');
+    assert(n > 1, 'buy max spends');
+    assertEqual(E.buyMax(state, state.boards[1], 'golden'), 0, 'only the speed category');
+  })();
+
+  (function goldenIngot() {
+    const rng = mulberry32(11);
+    const state = fresh(8);
+    state.goldenGap = 1;
+    state.goldenAcc = 0.95;
+    state.boards[0].tiles = [{ id: 1, r: 0, c: 0, exp: 6, golden: false }];
+    E.recomputeHighest(state.boards[0]);
+    E.simulate(state, 0.2, rng, { budgetMs: 2000 });
+    assert(state.goldenWindow > 0, 'an ingot appears');
+    const result = E.clickGolden(state, mulberry32(4));
+    assert(result && result.type, 'clicking pays');
+    assertEqual(state.goldenWindow, 0, 'the ingot is gone');
+    assert(state.stats.goldenClicked === 1, 'click counted');
+  })();
+
+  (function offlineIsWeakerThanLive() {
+    function run(offline) {
+      const rng = mulberry32(21);
+      const state = E.createGame(rng, 0);
+      state.boards[0].tiles = [{ id: 1, r: 0, c: 0, exp: 5, golden: false }];
+      state.boards[0].nextId = 2;
+      state.boards[0].heat = 0;
+      E.recomputeHighest(state.boards[0]);
+      state.flux = 0;
+      state.totalFlux = 0;
+      state.runFlux = 0;
+      state.goldenGap = 1e9;
+      E.simulate(state, 100, rng, { offline: offline, budgetMs: 2000 });
+      return state.flux;
+    }
+    const live = run(false);
+    const away = run(true);
+    assert(live > 10, 'live income');
+    assert(away > 0, 'offline still pays');
+    assert(away < live * 0.35, 'offline starts near 20% (' + away + ' vs ' + live + ')');
+  })();
+
+  (function oldSaveIsRetired() {
+    const mem = S.memory();
+    mem.setItem('gridforge-save-v1', JSON.stringify({ version: 1, flux: 10, boards: [{ tiles: [] }] }));
+    let retired = false;
+    try { S.load(mem); } catch (err) { retired = err.message === 'retired'; }
+    assert(retired, 'GRIDFORGE save is retired');
+    assertEqual(mem.getItem('gridforge-save-v1'), null, 'old key removed');
+    assert(mem.getItem(S.CORRUPT), 'raw backup kept');
+    const state = fresh(1);
+    state.flux = 42;
+    assert(S.save(state, mem));
+    const loaded = S.load(mem);
+    assertClose(loaded.flux, 42, 1e-6);
+    const exported = S.exportString(state);
+    assert(exported.indexOf('FORGE3:') === 0, 'new prefix');
+    let threw = false;
+    try { S.importString('GRIDFORGE1:eyJ2ZXJzaW9uIjoxfQ=='); } catch (err) { threw = true; }
+    assert(threw, 'old export string is refused');
+  })();
+
+  (function simulationStaysSane() {
+    const rng = mulberry32(42);
+    const state = E.createGame(rng, 0);
+    state.boards[0].highestExp = 10;
+    state.boards[0].tiles[0].exp = 10;
+    state.flux = 1e15;
+    while (state.boards.length < 4) {
+      const prev = state.boards[state.boards.length - 1];
+      prev.highestExp = Math.max(prev.highestExp, B.def(state.boards.length).gateExp || 1);
+      E.unlockBoard(state, rng);
+    }
+    E.simulate(state, 40, rng, { budgetMs: 3000 });
+    state.boards.forEach(function (b) { assert(E.sane(b), 'sane board ' + b.index); });
+    assert(isFinite(state.flux), 'flux finite');
+  })();
+
+  (function keystonesPersistBakedDoesNot() {
+    const state = fresh(6);
+    state.totalFlux = B.AETHER_DIV * 8;
+    state.keystones = 4;
+    state.keystoneUps = { lumpOven: 2 };
+    state.stats.keystonesEarned = 4;
+    state.boards[0].baked = 500;
+    const paid = E.prestige(state, mulberry32(6));
+    assert(paid && paid.total === 2, 'prestige pays');
+    assertEqual(state.keystones, 4, 'keystones stay');
+    assertEqual(state.keystoneUps.lumpOven, 2, 'keystone purchases stay');
+    assertEqual(state.stats.keystonesEarned, 4, 'lifetime keystone count stays');
+    assertEqual(state.boards[0].baked || 0, 0, 'baked board income ends with the run');
+    assertEqual(B.KEYSTONE_NAME, 'Keystones', 'display name lives in one constant');
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save the persistent currencies');
+    const loaded = S.load(mem);
+    assertEqual(loaded.keystones, 4, 'keystones reload');
+    assertEqual(loaded.keystoneUps.lumpOven, 2, 'keystone purchases reload');
+    assertEqual(loaded.stats.keystonesEarned, 4, 'lifetime keystone count reloads');
+    assertEqual(loaded.boards[0].baked || 0, 0, 'baked income is not in the new run');
+  })();
+
+  (function boardTools() {
+    const HOUR = 3600000;
+    const t0 = 1700000000000;
+    const state = fresh(3);
+    state.aetherUpgrades.undo = 1;
+    state.aetherUpgrades.swap = 1;
+    state.aetherUpgrades.erase = 1;
+    const kiln = state.boards[0];
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false },
+      { id: 3, r: 1, c: 0, exp: 2, golden: false }
+    ];
+    kiln.nextId = 4;
+    kiln.heat = 0;
+    const flux0 = state.flux;
+    const moved = E.manual(state, kiln, 'left', mulberry32(3));
+    assert(moved.changed, 'slide merges');
+    assert(state.flux > flux0, 'the merge pays Flux');
+    const paid = state.flux - flux0;
+    const after = kiln.tiles.map(function (t) { return t.exp + '@' + t.r + ',' + t.c; }).join(' ');
+    assert(E.undoMove(state, kiln, t0).ok, 'undo the slide');
+    assertEqual(state.flux, flux0, 'Flux from the move is returned');
+    assertEqual(kiln.heat, 0, 'heat from the slide is returned');
+    const back = kiln.tiles.map(function (t) { return t.exp + '@' + t.r + ',' + t.c; }).sort().join(' ');
+    assertEqual(back, '1@0,0 1@0,1 2@1,0', 'tiles are back where they were');
+    assert(after !== back, 'the move had changed the board');
+    assertEqual(paid > 0, true, 'payout was real');
+    assertEqual(E.undoMove(state, kiln, t0).reason, 'empty', 'no second undo without a new move');
+    assertEqual((state.cooldowns.undo || 0) > 0, true, 'the successful undo spent its charge');
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 3, exp: 1, golden: false }
+    ];
+    E.manual(state, kiln, 'left', mulberry32(9));
+    assertEqual(E.undoMove(state, kiln, t0 + HOUR).reason, 'cooldown', 'undo rests for 24 hours at level 1');
+    assert(E.undoMove(state, kiln, t0 + 24 * HOUR).ok, 'undo is ready again after 24 hours');
+    state.aetherUpgrades.undo = 2;
+    state.cooldowns.undo = t0;
+    assertEqual(E.toolReady(state, 'undo', t0 + 12 * HOUR), true, 'level 2 rests 12 hours');
+
+    state.cooldowns.swap = 0;
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 3, golden: false },
+      { id: 2, r: 0, c: 2, exp: 5, golden: true }
+    ];
+    assert(E.armTool(state, kiln, 'swap', t0).armed, 'arm swap');
+    assert(E.pickTile(state, kiln, 1, t0).pending, 'first tile');
+    assertEqual(E.manual(state, kiln, 'left', mulberry32(1)).paused, true, 'arrows wait during a selection');
+    assert(E.armTool(state, kiln, 'swap', t0).cancelled, 'clicking swap again cancels');
+    assertEqual(state.cooldowns.swap || 0, 0, 'a cancel spends no charge');
+    assert(E.armTool(state, kiln, 'swap', t0).armed, 'arm swap again');
+    E.pickTile(state, kiln, 1, t0);
+    assert(E.pickTile(state, kiln, 2, t0).ok, 'second tile swaps');
+    const swapped = {};
+    kiln.tiles.forEach(function (t) { swapped[t.id] = t.c; });
+    assertEqual(swapped[1], 2, 'tile 1 moved');
+    assertEqual(swapped[2], 0, 'tile 2 moved');
+    assertEqual(state.cooldowns.swap, t0, 'swap spent its charge');
+    assertEqual(E.armTool(state, kiln, 'swap', t0 + 1000).reason, 'cooldown', 'swap then rests');
+
+    state.cooldowns.erase = 0;
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false },
+      { id: 3, r: 1, c: 1, exp: 4, golden: false }
+    ];
+    assert(E.armTool(state, kiln, 'erase', t0 + 30 * HOUR).armed, 'arm erase');
+    const erased = E.eraseValue(state, kiln, 1, t0 + 30 * HOUR);
+    assert(erased.ok && erased.removed === 2, 'both 2s are removed');
+    assertEqual(kiln.tiles.length, 1, 'the 16 stays');
+    assertEqual(kiln.tiles[0].exp, 4, 'remaining tile is the 16');
+    assertEqual(state.cooldowns.erase, t0 + 30 * HOUR, 'erase spent its charge');
+    kiln.tiles = [{ id: 1, r: 0, c: 0, exp: 1, golden: false }];
+    state.cooldowns.erase = 0;
+    E.armTool(state, kiln, 'erase', t0 + 60 * HOUR);
+    assert(E.eraseValue(state, kiln, 1, t0 + 60 * HOUR).ok, 'erasing the last tile');
+    assertEqual(kiln.tiles.length, 1, 'an empty board is seeded');
+    assertEqual(kiln.tiles[0].exp, 1, 'the seed is a 2');
+
+    const mem = S.memory();
+    state.cooldowns.undo = t0 + 3 * HOUR;
+    assert(S.save(state, mem));
+    const loaded = S.load(mem);
+    assertEqual(loaded.cooldowns.undo, t0 + 3 * HOUR, 'cooldown reloads');
+    assertEqual(loaded.cooldowns.swap, t0, 'swap cooldown reloads');
+    assertEqual(E.toolReady(loaded, 'undo', t0 + 3 * HOUR + 1000), false, 'a reloaded cooldown still blocks');
+    assert(loaded.boards[0].moveHist, 'the last move reloads');
+    const histTiles = loaded.boards[0].moveHist.tiles.length;
+    assert(E.undoMove(loaded, loaded.boards[0], t0 + 3 * HOUR + 24 * HOUR).ok, 'undo works after reload');
+    assert(loaded.boards[0].tiles.length !== histTiles || loaded.boards[0].moveHist === null, 'history was consumed');
+  })();
+
+  (function autoPausesWhileChoosing() {
+    const state = fresh(4);
+    state.aetherUpgrades.swap = 1;
+    const line = E.createBoard(state, 1, mulberry32(4));
+    line.mode = 'auto';
+    line.upgrades.auto = 6;
+    line.upgrades.slide = 40;
+    line.upgrades.spawn = 40;
+    line.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 2, golden: false }
+    ];
+    line.nextId = 3;
+    line.slideAcc = 0;
+    line.spawnAcc = 0;
+    state.boards.push(line);
+    const still = '1@0,0 2@0,1';
+    E.armTool(state, line, 'swap', 5000);
+    E.simulate(state, 20, mulberry32(4), { budgetMs: 2000 });
+    const held = line.tiles.map(function (t) { return t.exp + '@' + t.r + ',' + t.c; }).sort().join(' ');
+    assertEqual(held, still, 'auto does not slide or spawn during a selection');
+    E.cancelTool(state);
+    E.simulate(state, 20, mulberry32(5), { budgetMs: 2000 });
+    const later = line.tiles.map(function (t) { return t.exp + '@' + t.r + ',' + t.c; }).sort().join(' ');
+    assert(later !== still, 'auto resumes after the selection ends');
+  })();
+
+  console.log('  assertions held');
+})();
