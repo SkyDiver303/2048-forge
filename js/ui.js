@@ -93,6 +93,8 @@
     const ingot = h('button', 'ingot');
     ingot.type = 'button';
     ingot.hidden = true;
+    ingot.setAttribute('aria-label', 'Hot ingot');
+    ingot.innerHTML = GF.registry.icons.svg('ingot');
     app.appendChild(ingot);
 
     els = {
@@ -861,7 +863,7 @@
       ['Hot ingots hit / missed', s.stats.goldenClicked + ' / ' + s.stats.goldenMissed],
       ['Offline speed', F().formatPct(B().offlineEff(s))],
       ['Offline cap', F().formatDuration(B().offlineCap(s))],
-      ['Next ingot', state().goldenWindow > 0 ? 'On the bench' : F().formatDuration(Math.max(0, s.goldenGap - s.goldenAcc))]
+      ['Next ingot', state().goldenWindow > 0 ? 'Falling' : F().formatDuration(Math.max(0, s.goldenGap - s.goldenAcc))]
     ];
     const table = h('table', 'stat-table');
     rows.forEach(function (pair) {
@@ -900,6 +902,22 @@
     paintHud();
   }
 
+  function paintIngot(s) {
+    if (!(s.goldenWindow > 0)) {
+      els.ingot.hidden = true;
+      return;
+    }
+    const fall = Math.max(1, s.goldenFall || B().bannerSeconds(s));
+    const progress = Math.max(0, Math.min(1, 1 - (s.goldenWindow / fall)));
+    const size = 56;
+    const x = (s.goldenX == null ? 0.5 : s.goldenX) * Math.max(0, window.innerWidth - size);
+    const y = -size + progress * (window.innerHeight + size);
+    els.ingot.hidden = false;
+    els.ingot.classList.toggle('snap', !!(s.perfLow || reduced()));
+    els.ingot.style.left = Math.round(x) + 'px';
+    els.ingot.style.top = Math.round(y) + 'px';
+  }
+
   function paintHud() {
     const s = state();
     const info = E().aetherBreakdown(s);
@@ -926,10 +944,7 @@
     document.body.dataset.theme = s.settings.theme || 'classic';
     document.body.classList.toggle('reduce-motion', reduced());
     document.body.classList.toggle('snap', !!s.perfLow);
-    if (s.goldenWindow > 0) {
-      els.ingot.hidden = false;
-      els.ingot.innerHTML = '<strong>Hot ingot</strong><span>Strike it. ' + Math.ceil(s.goldenWindow) + 's</span>';
-    } else els.ingot.hidden = true;
+    paintIngot(s);
   }
 
   function frame(dt) {
@@ -1164,7 +1179,11 @@
       host.appendChild(h('h3', '', 'Jam'));
       host.appendChild(h('p', '', 'If no slide is legal, about one third of the tiles on that board are removed at random: floor(tileCount / 3), at least 1. Crown Works uses that same scrap. If the board is emptied, one 2 is placed. Jam Insurance is a prestige upgrade. Cover starts at 10% and rises by 5% each level, up to 80%. Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).'));
       host.appendChild(h('h3', '', 'Hot ingot'));
-      host.appendChild(h('p', '', 'About once every 10 minutes. Lucky Hour makes that up to 50% sooner. Click for a frenzy, a 15 minute payout, a hot kiln, or extra tiles on the lines.'));
+      host.appendChild(h('p', '', 'A hot ingot falls from the top of the screen about once every 5 minutes. Lucky Hour makes that up to 50% sooner, and Ingot Bell adds 15% more often and a longer fall. Click it before it leaves the screen. An unclicked fall pays nothing unless Banked Ingots is owned.'));
+      (B().INGOT_OUTCOMES || []).forEach(function (out) {
+        host.appendChild(h('p', '', Math.round(out.chance * 100) + '% ' + out.name + ': ' + out.blurb));
+      });
+      host.appendChild(h('p', '', 'Banked Ingots pays 20% of a rolled outcome at level 1, plus 10% per extra level, up to 70%, when an ingot falls away unclicked, including while away.'));
       host.appendChild(h('h3', '', 'Board tools'));
       host.appendChild(h('p', '', 'Undo, Swap, and Erase are prestige upgrades. Once bought, each shows a pixel button on every board, including the Hand Kiln. The button shows 1 when a charge is ready, or 0 and the time left while it rests. Level 1 rests 24 hours. Levels 2 through 5 rest 12, 6, 3, and 1 hour. A charge is spent only when the tool succeeds. The rest time is saved and still applies after a reload or a prestige.'));
       host.appendChild(h('p', '', 'Undo puts the selected board’s tiles back to how they were before the last slide, spawn, swap, or erase, and takes back the Flux that action paid. Passive income earned after that action stays. The button is disabled when that board has no stored move, or when the charge is resting.'));
@@ -1365,7 +1384,7 @@
   GF.ui = {
     mount: mount, rebuildBoards: rebuildBoards, refresh: refresh, play: play, syncTiles: syncTiles,
     flush: flush, nudge: nudge, frame: frame, toast: toast, showIntro: showIntro, showOffline: showOffline,
-    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal,
+    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot,
     applySettings: applySettings
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

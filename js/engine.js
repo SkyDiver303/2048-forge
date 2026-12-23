@@ -640,30 +640,70 @@
     state.goldenAcc = 0;
   }
 
-  function applyLucky(state, power) {
-    const amt = totalIncome(state) * 900 * power;
+  function spawnIngot(state, rng) {
+    state.goldenFall = B().bannerSeconds(state);
+    state.goldenWindow = state.goldenFall;
+    state.goldenLive = true;
+    state.goldenX = 0.08 + rng() * 0.84;
+  }
+
+  function applyLucky(state, seconds, power) {
+    const amt = totalIncome(state) * seconds * power;
     pay(state, amt);
     return amt;
   }
 
+  function loreFragmentHook(state, rng) {
+    /* Reserved for the lore chunk. No fragment is granted yet. */
+    return null;
+  }
+
   function applyGolden(state, type, rng, power) {
     const now = state.timePlayed || 0;
-    if (type === 'frenzy') state.buffs.push({ type: 'frenzy', until: now + 26 * power });
+    power = power == null ? 1 : power;
+    let amount = 0;
+    if (type === 'frenzy') state.buffs.push({ type: 'frenzy', until: now + 77 * power });
     else if (type === 'hands') {
-      state.buffs.push({ type: 'hands', until: now + 18 * power });
+      state.buffs.push({ type: 'hands', until: now + 33 * power });
       const kiln = state.boards[0];
-      if (kiln) kiln.heat = B().heatCap(kiln);
+      if (kiln && power >= 0.5) kiln.heat = B().heatCap(kiln);
     } else if (type === 'lucky') {
-      return { type: type, amount: applyLucky(state, power) };
+      amount = applyLucky(state, 1200, power);
     } else if (type === 'surge') {
       for (let i = 0; i < state.boards.length; i++) {
         const b = state.boards[i];
         if (b.index === 0) continue;
-        const exp = rng() < 0.25 ? 3 : 2;
+        if (power < 1 && rng() > power) continue;
+        const exp = rng() < 0.34 ? 3 : 2;
         spawnTile(state, b, rng, exp, rng() < B().goldenChance(b.upgrades.golden || 0, b.index));
       }
+    } else if (type === 'click') {
+      state.buffs.push({ type: 'click', until: now + 15 * power });
+    } else if (type === 'vein') {
+      const income = totalIncome(state);
+      const raw = (state.flux || 0) * 0.08;
+      amount = Math.max(income * 90, Math.min(income * 1200, raw || income * 90)) * power;
+      pay(state, amount);
+    } else if (type === 'twin') {
+      state.goldenChain = power >= 1;
+    } else if (type === 'roar') {
+      state.buffs.push({ type: 'frenzy', until: now + 30 * power });
+      const kiln = state.boards[0];
+      if (kiln && power >= 0.5) kiln.heat = B().heatCap(kiln);
+      amount = applyLucky(state, 600, power);
     }
-    return { type: type, amount: 0 };
+    return { type: type, amount: amount, power: power, name: B().ingotOutcome(type).name };
+  }
+
+  function missIngot(state, rng) {
+    state.goldenWindow = 0;
+    state.goldenLive = false;
+    state.stats.goldenMissed += 1;
+    const power = B().bankedPower(state);
+    let banked = null;
+    if (power > 0) banked = applyGolden(state, B().rollIngot(rng), rng, power);
+    rollGap(state, rng);
+    return banked;
   }
 
   function clickGolden(state, rng) {
@@ -671,13 +711,14 @@
     state.goldenWindow = 0;
     state.goldenLive = false;
     state.stats.goldenClicked += 1;
-    const roll = rng();
-    let type = 'surge';
-    if (roll < 0.4) type = 'frenzy';
-    else if (roll < 0.7) type = 'lucky';
-    else if (roll < 0.9) type = 'hands';
+    const type = B().rollIngot(rng);
     const result = applyGolden(state, type, rng, 1);
+    loreFragmentHook(state, rng);
     rollGap(state, rng);
+    if (state.goldenChain) {
+      state.goldenChain = false;
+      state.goldenGap = 12 + rng() * 8;
+    }
     return result;
   }
 
@@ -765,23 +806,14 @@
         fired = true;
       }
       if (state.goldenLive && !(state.goldenWindow > 0)) {
-        state.goldenLive = false;
-        state.stats.goldenMissed += 1;
-        if (B().bankedPower(state) > 0) applyGolden(state, 'lucky', rng, B().bankedPower(state));
-        rollGap(state, rng);
+        missIngot(state, rng);
         fired = true;
       }
       if (!(state.goldenWindow > 0) && !state.goldenLive && state.goldenAcc >= state.goldenGap - 1e-8) {
         state.goldenAcc = 0;
         fired = true;
-        if (opts.offline) {
-          state.stats.goldenMissed += 1;
-          if (B().bankedPower(state) > 0) applyGolden(state, 'lucky', rng, B().bankedPower(state));
-          rollGap(state, rng);
-        } else {
-          state.goldenWindow = B().bannerSeconds(state);
-          state.goldenLive = true;
-        }
+        if (opts.offline) missIngot(state, rng);
+        else spawnIngot(state, rng);
       }
 
       for (let i = 0; i < state.boards.length; i++) {
@@ -890,9 +922,12 @@
       seenIntro: false,
       settings: { particles: true, notation: 'aa', reducedMotion: false, theme: 'classic', tileImages: [] },
       goldenAcc: 0,
-      goldenGap: 600,
+      goldenGap: 300,
       goldenWindow: 0,
       goldenLive: false,
+      goldenFall: 13,
+      goldenX: 0.5,
+      goldenChain: false,
       buffs: [],
       keystones: 0,
       keystoneUps: {},
@@ -1009,6 +1044,7 @@
     state.buffs = [];
     state.goldenWindow = 0;
     state.goldenLive = false;
+    state.goldenChain = false;
     state.boards = [];
     state.nextBoardId = 1;
     const kiln = createBoard(state, 0, rng);

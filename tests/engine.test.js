@@ -204,16 +204,35 @@
   (function goldenIngot() {
     const rng = mulberry32(11);
     const state = fresh(8);
+    assertClose(B.goldenMean(state), 300, 1e-9, 'base ingot mean is 300 seconds');
     state.goldenGap = 1;
     state.goldenAcc = 0.95;
     state.boards[0].tiles = [{ id: 1, r: 0, c: 0, exp: 6, golden: false }];
     E.recomputeHighest(state.boards[0]);
     E.simulate(state, 0.2, rng, { budgetMs: 2000 });
     assert(state.goldenWindow > 0, 'an ingot appears');
+    assert(state.goldenX >= 0.08 && state.goldenX <= 0.92, 'the ingot has a fall lane');
     const result = E.clickGolden(state, mulberry32(4));
     assert(result && result.type, 'clicking pays');
     assertEqual(state.goldenWindow, 0, 'the ingot is gone');
-    assert(state.stats.goldenClicked === 1, 'click counted');
+    assertEqual(state.stats.goldenClicked, 1, 'click counted');
+    state.goldenGap = 1;
+    state.goldenAcc = 0.99;
+    E.simulate(state, 0.2, rng, { budgetMs: 2000 });
+    assert(state.goldenWindow > 0, 'another ingot appears');
+    const fluxBefore = state.flux;
+    state.goldenWindow = 0.01;
+    E.simulate(state, 0.05, rng, { budgetMs: 2000 });
+    assertEqual(state.stats.goldenMissed, 1, 'an unclicked fall is a miss');
+    assertEqual(state.goldenWindow, 0, 'a missed ingot is gone');
+    assert(state.flux >= fluxBefore, 'income may continue after a miss');
+    state.aetherUpgrades.dragon = 1;
+    state.goldenLive = true;
+    state.goldenWindow = 0.01;
+    const bankFlux = state.flux;
+    E.simulate(state, 0.05, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(state.stats.goldenMissed, 2, 'banked miss still counts');
+    assert(state.flux > bankFlux || (state.buffs && state.buffs.length) || state.boards[0].heat > 0 || state.goldenGap < 30, 'Banked Ingots pays a partial reward');
   })();
 
   (function offlineIsWeakerThanLive() {

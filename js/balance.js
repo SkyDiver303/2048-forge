@@ -301,6 +301,15 @@
     return false;
   }
 
+  function clickStormOn(state) {
+    const now = state.timePlayed || 0;
+    const buffs = state.buffs || [];
+    for (let i = 0; i < buffs.length; i++) {
+      if (buffs[i].type === 'click' && buffs[i].until > now) return true;
+    }
+    return false;
+  }
+
   function titheRate(state) {
     return 0.06
       + 0.015 * ((state.global && state.global.tithe) || 0)
@@ -335,11 +344,36 @@
     const lucky = (state.aetherUpgrades && state.aetherUpgrades.lucky) || 0;
     const bell = state.global && state.global.bell ? 0.15 : 0;
     const haste = Math.min(0.5, 0.1 * lucky);
-    return 600 / (1 + haste + bell);
+    return 300 / (1 + haste + bell);
   }
 
   function bannerSeconds(state) {
-    return 12 * (state.global && state.global.bell ? 1.5 : 1);
+    return 13 * (state.global && state.global.bell ? 1.5 : 1);
+  }
+
+  const INGOT_OUTCOMES = [
+    { id: 'frenzy', name: 'Frenzy', chance: 0.30, blurb: '×7 Flux for 77 seconds.' },
+    { id: 'lucky', name: 'Lucky', chance: 0.24, blurb: 'Instant Flux equal to 1,200 seconds of current income.' },
+    { id: 'hands', name: 'Hot Hands', chance: 0.14, blurb: 'Heat fills, and Hand Kiln bursts pay ×8 for 33 seconds.' },
+    { id: 'surge', name: 'Line Surge', chance: 0.12, blurb: 'Every automated line gains a 4, or an 8 one time in three.' },
+    { id: 'click', name: 'Click Storm', chance: 0.08, blurb: 'Hand Kiln bursts pay ×15 for 15 seconds.' },
+    { id: 'vein', name: 'Rich Vein', chance: 0.06, blurb: 'Pays 8% of Flux on hand, at least 90 seconds of income and at most 20 minutes.' },
+    { id: 'twin', name: 'Twin Fall', chance: 0.04, blurb: 'Another hot ingot follows in 12 to 20 seconds.' },
+    { id: 'roar', name: 'Foundry Roar', chance: 0.02, blurb: 'Frenzy ×7 for 30 seconds, full heat, and 600 seconds of income.' }
+  ];
+
+  function rollIngot(rng) {
+    let roll = rng();
+    for (let i = 0; i < INGOT_OUTCOMES.length; i++) {
+      roll -= INGOT_OUTCOMES[i].chance;
+      if (roll < 0) return INGOT_OUTCOMES[i].id;
+    }
+    return INGOT_OUTCOMES[INGOT_OUTCOMES.length - 1].id;
+  }
+
+  function ingotOutcome(id) {
+    for (let i = 0; i < INGOT_OUTCOMES.length; i++) if (INGOT_OUTCOMES[i].id === id) return INGOT_OUTCOMES[i];
+    return INGOT_OUTCOMES[0];
   }
 
   function burstMult(board, state) {
@@ -347,7 +381,8 @@
     const spark = state.global && state.global.sparkManual ? 2 : 1;
     const seasoned = 1 + 0.25 * ((state.aetherUpgrades && state.aetherUpgrades.seasoned) || 0);
     const buff = handsBuff(state) ? 8 : 1;
-    return 1.15 * hands * spark * seasoned * buff;
+    const storm = clickStormOn(state) ? 15 : 1;
+    return 1.15 * hands * spark * seasoned * buff * storm;
   }
 
   function themesUnlocked(paletteLevel) {
@@ -407,6 +442,10 @@
     crumbsFlux: crumbsFlux,
     goldenMean: goldenMean,
     bannerSeconds: bannerSeconds,
+    INGOT_OUTCOMES: INGOT_OUTCOMES,
+    rollIngot: rollIngot,
+    ingotOutcome: ingotOutcome,
+    clickStormOn: clickStormOn,
     burstMult: burstMult,
     bursarRate: bursarRate,
     jamCover: function (state) {

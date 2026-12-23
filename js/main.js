@@ -39,7 +39,7 @@
     if (offline && gap >= 30 && report.fluxGained > 1 && root.document.visibilityState !== 'hidden') {
       UI.showOffline(report, gap);
     }
-    if (state.goldenWindow > 0 && !(beforeWindow > 0)) UI.toast('A hot ingot is on the bench');
+    if (state.goldenWindow > 0 && !(beforeWindow > 0)) UI.paintIngot && UI.refresh();
     saveAcc += gap;
     if (saveAcc >= 5) { saveAcc = 0; persist(); }
   }
@@ -162,8 +162,10 @@
     clickGolden: function () {
       const result = E.clickGolden(state, rng);
       if (!result) return;
-      const names = { frenzy: 'Frenzy — 7× Flux', lucky: 'Lucky payout', hands: 'The kiln runs hot', surge: 'The lines surge' };
-      UI.toast(names[result.type] || 'Ingot struck');
+      const outcome = GF.balance.ingotOutcome(result.type);
+      let text = outcome.name + '. ' + outcome.blurb;
+      if (result.amount) text += ' +' + GF.format.formatNumber(result.amount, state.settings.notation) + ' Flux';
+      UI.toast(text);
       UI.syncTiles();
       UI.refresh();
     },
@@ -330,7 +332,13 @@
     addFlux: function (n) { state.flux += n; state.totalFlux += n; UI.refresh(); },
     addAether: function (n) { state.aether += n; state.totalAether += n; UI.refresh(); },
     setHeat: function (n) { state.boards[0].heat = n; UI.refresh(); },
-    forceGolden: function () { state.goldenWindow = 20; state.goldenLive = true; UI.refresh(); },
+    forceGolden: function () {
+      state.goldenFall = GF.balance.bannerSeconds(state);
+      state.goldenWindow = state.goldenFall;
+      state.goldenLive = true;
+      state.goldenX = 0.72;
+      UI.refresh();
+    },
     unlockTo: function (n) {
       while (state.boards.length < n) {
         const index = state.boards.length;
