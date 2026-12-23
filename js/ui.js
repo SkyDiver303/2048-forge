@@ -1369,6 +1369,9 @@
       });
       host.appendChild(h('h3', '', 'Page themes'));
       host.appendChild(h('p', '', B().THEMES.map(function (t) { return t.name; }).join(', ') + '. Palette Press unlocks them. The last level allows tile images uploaded from this browser.'));
+      host.appendChild(h('h3', '', 'Tiles and boards'));
+      host.appendChild(h('p', '', 'A golden tile keeps its normal face, with a yellow border and a slight gold tint. Each forge has a thicker frame in its own color, and each line paints the same tile value in its own palette. The Hand Kiln keeps the classic 2048 colors.'));
+      host.appendChild(h('p', '', 'Custom tile images unlock at Palette Press 5. Choose the tile number, then upload. The image is cropped to a square. Photos are downscaled in steps and stored as JPEG. Pixel art is stored as PNG and drawn without smoothing. Stored size is 128px when any board is 4×4, 96px when the smallest board is 5×5 or 6×6, and 64px on larger grids. Older saves that stored a plain image list still load: the first image becomes tile 2, the second tile 4, and so on.'));
     });
   }
 

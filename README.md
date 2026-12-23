@@ -129,6 +129,10 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 **Aether upgrades** cost `max(1, round(base × growth^level))` unless noted. The prestige page lists each one as `level/max`. Palette Press is 4, 12, 30, 80, 180 across five levels. Keep a Global is 55, 140, 320. Amplifier base 1 growth 1.62; Kiln Memory 1 / 1.7; Golden Ratio 1 / 1.75; Warm Start 1 / 1.8; Rich Seed 1 / 1.65; Heavenly Tithe base 2 growth 1.75; Seasoned Hands 1 / 1.8; Lasting Heat 1 / 1.65; Deep Vault 1 / 1.55; Idle Embers base 2 growth 1.6; Lucky Hour 1 / 1.7; Starter Crumbs 1 / 2.1; Factory Charter base 2 growth 1.7. Jam Insurance stays in the prestige tree.
 
+**Tiles and boards.** A golden tile is the normal tile with a yellow border and a slight gold tint. There is no star and no shine animation. Each forge has a 6px frame in its own color. Each line paints tile values 2 through 2048, and higher, in its own palette. The Hand Kiln keeps the classic 2048 colors.
+
+**Custom tile images.** Palette Press 5 unlocks uploads on the prestige page and in Themes. Choose the tile number, then the file. The image is cropped to a square. Photos downscale in halves with smoothing and save as JPEG. Pixel art saves as PNG and draws without smoothing. Stored size is 128px if any board is 4×4, 96px if the smallest board is 5 or 6, and 64px otherwise. Images live in the save. A save that stored a plain list of images still loads: the first image becomes tile 2, the second tile 4, and so on.
+
 **Hot ingot.** Mean wait is `300 / (1 + 0.10×Lucky Hour + 0.15 if Ingot Bell)` seconds, with Lucky Hour capped at 50%. The actual gap is that mean times a random value from 0.70 to 1.30, so about once every 5 minutes before upgrades. The ingot falls from a random lane for 13 seconds, or 19.5 with the bell. Click it to claim. If it leaves the screen unclicked, it pays nothing.
 
 A click rolls one outcome:
@@ -178,7 +182,7 @@ The in-game Wiki (V.04) lists every upgrade’s cap, cost, and effect from the s
 - Sound.
 - Undo, swap, and erase tools are defined as prestige upgrades with cooldowns; the buttons are not wired yet.
 - Sound.
-- Letting the player pick a line’s frame color independent of its index. Frames follow the board’s place. Palette Press recolors the page, and the last tier replaces tile faces with uploaded images.
-- Neon glass chrome and rainbow tile skins on the first board. Higher tiles on the Hand Kiln are black. Later boards get earthier, then stronger, tile colors. The page itself stays tan, brass, and sharp.
+- Letting the player pick a line’s frame color independent of its index. Frames follow the board’s place. Palette Press recolors the page, and the last tier replaces chosen tile faces with uploaded images.
+- Neon glass chrome and rainbow tile skins on the first board. The Hand Kiln keeps the classic 2048 palette. Each later line uses its own tile colors. The page itself stays tan, brass, and sharp.
 
 `window.GF.debug` exposes `addFlux`, `setBoard`, `unlockTo`, `forceGolden`, and `simulate` for local experiments. There is no cheat button.
