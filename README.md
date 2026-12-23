@@ -22,7 +22,11 @@ npm run build
 
 Deploy the repo root (`index.html`, `css/`, `js/`) to GitHub Pages, Netlify, or Vercel. No build step and no environment variables. To ship one file, publish `dist` or upload `standalone/2048-tycoon.html`.
 
-Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. The Prestige button opens the Aether page. Stats is the ledger. Set is save, export, and import.
+Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. The header shows the 2048 mark, the Flux total, a prestige progress bar, and a small Prestige button only when a prestige is ready. That button is the only way into the prestige page. Stats is the ledger. Set is save, export, and import.
+
+## Header
+
+Left: the 2048 mark alone. Center: the Flux number and the per-second rate. Right: a prestige progress bar, then Keystones as mark plus count once that currency is unlocked, then a small Prestige button when a prestige is ready. Stats, Achievements, Wiki, Themes, and Settings stay as they were. Hovering the Keystone count shows how many you hold and how many you have earned. Aether, prestige count, and Keystones otherwise live on the prestige page.
 
 Saves use `forge2048-save-v3` (export prefix `FORGE3:`). A readable v2 save is migrated. A GRIDFORGE v1 save cannot be migrated: the raw string is kept under `forge2048-save-corrupt` and a new game starts. An unreadable current save is copied to that backup and, if a previous good save exists (`forge2048-save-v3-prev`), that one is loaded. Settings can show the backup text. A second open tab is warned and stops writing so it does not clobber the first.
 
@@ -83,7 +87,11 @@ gain   = max(0, earned − aether already claimed)
 
 Lifetime Flux is never reset. Claiming adds `gain` to Aether on hand and to the claimed total, so the same lifetime does not pay twice. Prestige clears Flux on hand, run upgrades, buffs, and every board (including baked income), then relights the Hand Kiln. Aether, Aether upgrades, themes, lifetime Flux, Keystones, and anything bought with Keystones stay. Starter Crumbs adds `10^(3+level)` Flux after the reset (level 1 is 10,000).
 
-**Keystones.** The display name is the constant `KEYSTONE_NAME` in `js/balance.js` (currently `Keystones`). When a board first becomes full, and at least 90 seconds have passed since its last fill, the player gains `1 + floor(highestExp / 11)` Keystones and that board’s face sum, times `(1 + 0.08 × Keystone Kiln)`, is added to `board.baked`. Keystones and Keystone Kiln levels are stored next to Aether and are not cleared by prestige. `board.baked` is on the board, so it dies when prestige rebuilds the boards. The next run can earn a new baked bonus; the old one does not carry.
+The prestige page is closed during normal play. Press Prestige when the button is showing, spend Aether, then Return to Forge. Hover tooltips on that page were removed. Each prestige upgrade shows `level/max`, the same shape as local upgrades.
+
+**Keep a Global.** Levels cost 55, then 140, then 320 Aether. Level `n` lets you keep `n` global upgrades owned this run, up to 3. The prestige page lists those owned globals in dropdowns. Keystone Kiln is not in that list, because Keystone purchases already persist. The chosen keys are stored in the save and stay selected after prestige until you change them. On prestige, each chosen owned global keeps its current level; every other run global resets.
+
+**Keystones.** The display name is the constant `KEYSTONE_NAME` in `js/balance.js` (currently `Keystones`). When a board first becomes full, and at least 90 seconds have passed since its last fill, the player gains `1 + floor(highestExp / 11)` Keystones and that board’s face sum, times `(1 + 0.08 × Keystone Kiln)`, is added to `board.baked`. Keystones and Keystone Kiln levels are stored next to Aether and are not cleared by prestige. The header shows the Keystone mark and count only after the currency is unlocked: at least one Keystone earned, held, or already spent on a Keystone upgrade. `board.baked` is on the board, so it dies when prestige rebuilds the boards. The next run can earn a new baked bonus; the old one does not carry.
 
 **Board unlock.** Boards open in order, up to 15, from the global upgrade list. The next board costs
 
@@ -119,7 +127,7 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 **Run upgrades** (Flux, reset on prestige). Repeatable: Flux Conduit `15000 × 2.15^level` (cap 40), Shared Gears `40000 × 2.25^level` (cap 25), Tithe Contract `25000 × 2.3^level` (cap 12), Bursar `60000 × 2.2^level` (cap 20). One-time: Open Ledger 2,500, Manual Spark 250,000, Ingot Bell 1,000,000, Jam Insurance 5,000,000, Wide Foundations 1,500,000, Overseer 8,000,000.
 
-**Aether upgrades** cost `max(1, round(base × growth^level))` unless noted. Bulk Lever is 18 once. Banked Ingots is 45 once. Palette Press is 2, 6, 16, 40, 90 across five levels. Amplifier base 1 growth 1.62; Kiln Memory 1 / 1.7; Golden Ratio 1 / 1.75; Warm Start 1 / 1.8; Rich Seed 1 / 1.7; Heavenly Tithe base 2 growth 1.75; Seasoned Hands 1 / 1.8; Lasting Heat 1 / 1.65; Deep Vault 1 / 1.55; Idle Embers base 2 growth 1.6; Lucky Hour 1 / 1.7; Starter Crumbs 1 / 2.1; Factory Charter base 2 growth 1.7.
+**Aether upgrades** cost `max(1, round(base × growth^level))` unless noted. The prestige page lists each one as `level/max`. Palette Press is 4, 12, 30, 80, 180 across five levels. Keep a Global is 55, 140, 320. Amplifier base 1 growth 1.62; Kiln Memory 1 / 1.7; Golden Ratio 1 / 1.75; Warm Start 1 / 1.8; Rich Seed 1 / 1.65; Heavenly Tithe base 2 growth 1.75; Seasoned Hands 1 / 1.8; Lasting Heat 1 / 1.65; Deep Vault 1 / 1.55; Idle Embers base 2 growth 1.6; Lucky Hour 1 / 1.7; Starter Crumbs 1 / 2.1; Factory Charter base 2 growth 1.7. Jam Insurance stays in the prestige tree.
 
 **Hot ingot.** Mean wait is `600 / (1 + 0.12×Lucky Hour + 0.15 if Ingot Bell)` seconds. The actual gap is that mean times a random value from 0.70 to 1.30, so about once every 10 minutes before upgrades. The ingot stays clickable for `12 × 1.5` seconds if the bell is owned, else 12. A click rolls frenzy 40% (×7 Flux for 26s), lucky 30% (900 seconds of current Flux/s, paid once), hands 20% (heat filled and bursts ×8 for 18s), or surge 10% (each automated line gains a 4, or an 8 one time in four). Missing it while you are here, or while away, counts as a miss. Banked Ingots pays 25% of a lucky payout for a miss that happens on the offline clock.
 
@@ -131,7 +139,7 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 **Bulk buy** is four separate prestige unlocks: 10, 50, 100, and Max, and only for Spawn Rate and Slide Engine.
 
-The in-game Wiki (V.03) lists every upgrade’s cap, cost, and effect from the same registries the game uses. Exact local and global numbers live in `js/registry/`.
+The in-game Wiki (V.04) lists every upgrade’s cap, cost, and effect from the same registries the game uses. Exact local and global numbers live in `js/registry/`. The header prestige bar is always visible; the old Prestige Meter purchase is kept so existing saves still load.
 
 ## What was added beyond the ask
 

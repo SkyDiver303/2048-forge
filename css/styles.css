@@ -37,7 +37,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
 
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
@@ -47,7 +48,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   top: 0;
   z-index: 20;
 }
-.logo { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo { display: flex; align-items: center; min-width: 0; }
 .mark {
   width: 46px; height: 46px;
   background: #edc22e;
@@ -59,22 +60,29 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   font-size: 13px;
   letter-spacing: -0.04em;
 }
-.logo h1 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
-.logo p { margin: 0; color: var(--muted); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
-.flux-block { margin-left: auto; text-align: right; }
+.flux-block { justify-self: center; text-align: center; }
 .flux { font-family: var(--serif); font-size: clamp(28px, 4vw, 44px); line-height: 0.9; font-variant-numeric: tabular-nums; }
-.flux-caption { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); }
 .rate { border: 0; background: transparent; padding: 0; color: var(--brass); font-weight: 700; font-variant-numeric: tabular-nums; }
-.top-actions { display: flex; gap: 8px; align-items: center; }
-.aether-pill, .bar-btn {
+.top-actions { display: flex; gap: 8px; align-items: center; justify-self: end; flex-wrap: wrap; }
+.prestige-slot { display: inline-flex; gap: 8px; align-items: center; }
+.bar-btn {
   min-height: 42px;
   padding: 0 12px;
   background: var(--tan);
   box-shadow: var(--shadow);
   font-weight: 700;
 }
-.aether-pill { display: inline-flex; gap: 6px; align-items: center; }
 .bar-btn.primary { background: #edc22e; }
+.prestige-ready { min-height: 32px; padding: 0 8px; font-size: 13px; box-shadow: 2px 2px 0 var(--line); }
+.keystone-pill {
+  display: inline-flex; gap: 4px; align-items: center;
+  min-height: 32px; padding: 0 6px;
+  font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.keystone-pill[hidden], .prestige-ready[hidden], .chronicle-slot { display: none; }
+.keep-picks { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; max-width: 420px; }
+.keep-picks label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.keep-picks select { width: 100%; }
 
 .layout {
   display: grid;
@@ -210,7 +218,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .heat i { width: 18px; height: 12px; background: #e7d3b0; border: 2px solid var(--line); display: block; }
 .heat i.on { background: #c4552a; }
 .buy.once, .wide.once { border-style: dashed; background: #f6e7c4; }
-.meter { width: 120px; height: 10px; border: 2px solid var(--line); background: var(--tan); }
+.meter { width: 120px; height: 12px; border: 2px solid var(--line); background: var(--tan); display: inline-block; }
 .meter i { display: block; height: 100%; background: #edc22e; width: 0; }
 
 .tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
@@ -292,7 +300,7 @@ textarea { min-height: 70px; }
 .tooltip h3 { margin: 0 0 4px; font-size: 15px; }
 .tooltip p { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
 .tip-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.toasts { position: fixed; top: 74px; right: 12px; z-index: 45; display: flex; flex-direction: column; gap: 6px; width: min(280px, calc(100vw - 20px)); pointer-events: none; }
+.toasts { position: fixed; top: 148px; right: 12px; z-index: 45; display: flex; flex-direction: column; gap: 6px; width: min(280px, calc(100vw - 20px)); pointer-events: none; }
 .toast { background: var(--paper); border: 2px solid var(--line); padding: 8px 10px; box-shadow: var(--shadow); }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .swatch { min-height: 34px; padding: 0 8px; }
@@ -311,7 +319,8 @@ body[data-theme="midnight"] .tile.e1, body[data-theme="midnight"] .tile.e2 { col
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; height: auto; }
   .boards, .side { height: auto; max-height: none; overflow: visible; }
-  .topbar { flex-wrap: wrap; }
-  .flux-block { margin-left: 0; text-align: left; }
+  .topbar { grid-template-columns: auto 1fr; }
+  .top-actions { grid-column: 1 / -1; justify-self: stretch; }
+  .flux-block { justify-self: end; text-align: right; }
 }
 body.reduce-motion .tile { transition: none !important; }

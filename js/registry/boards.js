@@ -18,6 +18,6 @@
     { index: 11, name: 'Gilded Press', icon: 'gilded', twist: 'gilded', band: 2, accent: '#c4a46a', prod: 1, gateExp: 16, blurb: 'Golden tiles are more common and worth +1 more here.' },
     { index: 12, name: 'Bulk Crucible', icon: 'bulk', twist: 'bulk', band: 2, accent: '#6a1020', prod: 1.2, startSize: 6, gateExp: 17, blurb: 'Starts at 6×6. Spawns slower. Highest-tile bonus uses 0.85.' },
     { index: 13, name: 'Split Hearth', icon: 'split', twist: 'split', band: 2, accent: '#102018', prod: 1.1, gateExp: 17, blurb: 'One spawn in ten is a second tile, if a cell is empty.' },
-    { index: 14, name: 'Crown Works', icon: 'crown', twist: 'crown', band: 2, accent: '#edc22e', prod: 1.7, gateExp: 18, blurb: 'High income. A jam also removes an extra 10% of the survivors.' }
+    { index: 14, name: 'Crown Works', icon: 'crown', twist: 'crown', band: 2, accent: '#edc22e', prod: 1.7, gateExp: 18, blurb: 'High income. Jams use the same one-third scrap as every other board.' }
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

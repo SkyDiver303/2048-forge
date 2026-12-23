@@ -102,6 +102,10 @@
       if (board && E.stoke(state, board)) UI.refresh();
     },
     buyAether: function (key) { return E.buyAether(state, key); },
+    setKeepKeys: function (keys) {
+      E.setKeepKeys(state, keys);
+      persist();
+    },
     unlock: function () {
       const board = E.unlockBoard(state, rng);
       if (!board) return;
@@ -143,7 +147,7 @@
       UI.flush(target.id);
       const result = E.manual(state, target, dir, rng);
       if (!result.changed) { UI.nudge(target.id); return; }
-      if (result.softLock) UI.toast('Jam cleared: highest tiles scrapped');
+      if (result.softLock) UI.toast('Jam cleared: about a third of the tiles scrapped');
       UI.play({ packets: [{ boardId: target.id, events: result.events || [], salvaged: result.salvaged || [], spawn: result.spawn || null }] });
       UI.refresh();
     },
@@ -177,13 +181,23 @@
     },
     admin: function () {
       state.admin = true;
-      state.flux += 1e15;
-      state.totalFlux += 1e15;
-      state.aether += 500;
-      state.totalAether += 500;
-      state.keystones = (state.keystones || 0) + 100;
-      UI.toast('Admin tools on. Flux, Aether, and ' + GF.balance.KEYSTONE_NAME + ' granted.');
+      state.flux += 1e18;
+      state.totalFlux += 1e18;
+      state.aether += 5000;
+      state.keystones = (state.keystones || 0) + 2000;
+      UI.toast('Admin tools on. Large Flux, Aether, and ' + GF.balance.KEYSTONE_NAME + ' granted.');
       UI.refresh();
+    },
+    adminUnlockAll: function () {
+      if (!state.admin) return;
+      while (state.boards.length < GF.balance.BOARD_CAP) {
+        const index = state.boards.length;
+        state.flux += (GF.balance.unlockCost(index, state.aetherUpgrades.charter || 0) || 0) + 1;
+        if (!E.unlockBoard(state, rng)) break;
+      }
+      UI.rebuildBoards();
+      UI.refresh();
+      UI.toast('All boards unlocked');
     },
     hardReset: function () {
       S.wipe();
@@ -320,8 +334,6 @@
     unlockTo: function (n) {
       while (state.boards.length < n) {
         const index = state.boards.length;
-        const prev = state.boards[state.boards.length - 1];
-        prev.highestExp = Math.max(prev.highestExp, GF.balance.def(index).gateExp || 1);
         state.flux += (GF.balance.unlockCost(index, 0) || 0) + 1;
         E.unlockBoard(state, rng);
       }

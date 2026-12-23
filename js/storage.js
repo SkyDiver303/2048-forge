@@ -164,6 +164,7 @@
     const focused = boards.some(function (b) { return b.id === raw.focused; }) ? raw.focused : boards[0].id;
     return {
       version: 3,
+      admin: !!raw.admin,
       keystones: Math.max(0, num(raw.keystones, num(raw.lumps, 0))),
       keystoneUps: (function () {
         const out = {};
@@ -209,6 +210,9 @@
         swap: Math.max(0, num(raw.cooldowns && raw.cooldowns.swap, 0)),
         erase: Math.max(0, num(raw.cooldowns && raw.cooldowns.erase, 0))
       },
+      keepKeys: GF.engine && GF.engine.sanitizeKeepKeys
+        ? GF.engine.sanitizeKeepKeys(raw.keepKeys, null)
+        : [],
       stats: {
         highestExpEver: Math.max(runHighest, Math.floor(num(statsIn.highestExpEver, runHighest))),
         totalMerges: Math.max(0, num(statsIn.totalMerges, 0)),

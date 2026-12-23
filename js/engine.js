@@ -267,32 +267,24 @@
   }
 
   /**
-   * No legal moves: delete every highest-value tile, then a random 25% of what remains.
-   * Crown Works scraps an extra 10%. An emptied board is seeded with a single 2.
+   * No legal moves: remove about one third of the tiles at random.
+   * Jam Insurance lowers that fraction. Crown Works uses the same rule.
+   * An emptied board is seeded with a single 2.
    */
-  function softLock(board, rng) {
+  function softLock(state, board, rng) {
     const tiles = board.tiles.slice();
-    if (!tiles.length) return [];
-    let maxE = 0;
-    for (let i = 0; i < tiles.length; i++) if (tiles[i].exp > maxE) maxE = tiles[i].exp;
-    const removed = [];
-    const keep = [];
-    for (let i = 0; i < tiles.length; i++) {
-      if (tiles[i].exp === maxE) removed.push(tiles[i]);
-      else keep.push(tiles[i]);
+    if (!tiles.length) {
+      board.tiles.push({ id: board.nextId++, r: 0, c: 0, exp: 1, golden: false });
+      recomputeHighest(board);
+      return [];
     }
-    const killN = Math.floor(keep.length * 0.25);
-    const shuffled = shuffle(keep, rng);
-    const extra = shuffled.slice(0, killN);
-    let survivors = shuffled.slice(killN);
-    for (let i = 0; i < extra.length; i++) removed.push(extra[i]);
-    if (B().def(board.index).twist === 'crown' && survivors.length) {
-      const more = Math.floor(survivors.length * 0.1);
-      const again = shuffle(survivors, rng);
-      for (let i = 0; i < more; i++) removed.push(again[i]);
-      survivors = again.slice(more);
-    }
-    board.tiles = survivors;
+    const frac = B().jamRemoveFraction(state || {});
+    let killN = Math.floor(tiles.length * frac + 1e-9);
+    if (killN < 1) killN = 1;
+    if (killN > tiles.length) killN = tiles.length;
+    const shuffled = shuffle(tiles, rng);
+    const removed = shuffled.slice(0, killN);
+    board.tiles = shuffled.slice(killN);
     if (!board.tiles.length) {
       board.tiles.push({ id: board.nextId++, r: 0, c: 0, exp: 1, golden: false });
     }
@@ -450,7 +442,7 @@
   function spawnIntoBody(state, board, rng) {
     if (board.tiles.length >= board.size * board.size) {
       if (!canMove(board)) {
-        const removed = softLock(board, rng);
+        const removed = softLock(state, board, rng);
         refund(state, board, removed);
         const spawned = rollSpawn(state, board, rng);
         return { spawn: spawned, salvaged: removed, paused: !spawned };
@@ -519,7 +511,7 @@
     }
     board.stuck += 1;
     if (!canMove(board) || board.stuck >= 8) {
-      const removed = softLock(board, rng);
+      const removed = softLock(state, board, rng);
       refund(state, board, removed);
       board.stuck = 0;
       return { changed: removed.length > 0, events: [], merges: 0, mergeValue: 0, salvaged: removed, spawn: null };
@@ -529,7 +521,7 @@
 
   function resolveJam(state, board, rng) {
     if (canMove(board)) return null;
-    const removed = softLock(board, rng);
+    const removed = softLock(state, board, rng);
     refund(state, board, removed);
     return removed;
   }
@@ -941,6 +933,59 @@
 
   function canPrestige(state) { return aetherBreakdown(state).total > 0; }
 
+  function keepableGlobal(entry) {
+    return !!(entry && entry.pay !== 'keystones' && !entry.persistent);
+  }
+
+  function ownedKeepableGlobals(state) {
+    const list = (GF.registry && GF.registry.global) || [];
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const entry = list[i];
+      if (!keepableGlobal(entry)) continue;
+      if ((state.global && state.global[entry.key]) > 0) out.push(entry);
+    }
+    return out;
+  }
+
+  function sanitizeKeepKeys(keys, ownedGlobal) {
+    const list = (GF.registry && GF.registry.global) || [];
+    const known = {};
+    for (let i = 0; i < list.length; i++) {
+      if (keepableGlobal(list[i])) known[list[i].key] = 1;
+    }
+    const out = [];
+    const seen = {};
+    const src = Array.isArray(keys) ? keys : [];
+    for (let i = 0; i < src.length && out.length < 3; i++) {
+      const key = src[i];
+      if (!key || seen[key] || !known[key]) continue;
+      if (ownedGlobal && !(ownedGlobal[key] > 0)) continue;
+      seen[key] = 1;
+      out.push(key);
+    }
+    return out;
+  }
+
+  function setKeepKeys(state, keys) {
+    const keepN = Math.min(3, (state.aetherUpgrades && state.aetherUpgrades.keep) || 0);
+    if (!keepN) {
+      state.keepKeys = [];
+      return state.keepKeys;
+    }
+    state.keepKeys = sanitizeKeepKeys(keys, state.global).slice(0, keepN);
+    return state.keepKeys;
+  }
+
+  function keystonesUnlocked(state) {
+    if ((state.keystones || 0) > 0) return true;
+    if (state.stats && (state.stats.keystonesEarned || 0) > 0) return true;
+    const ups = state.keystoneUps || {};
+    const keys = Object.keys(ups);
+    for (let i = 0; i < keys.length; i++) if (ups[keys[i]] > 0) return true;
+    return false;
+  }
+
   function prestige(state, rng) {
     const info = aetherBreakdown(state);
     if (info.total <= 0) return null;
@@ -951,14 +996,15 @@
     state.stats.runs += 1;
     state.flux = B().crumbsFlux(state.aetherUpgrades.crumbs || 0);
     state.runFlux = 0;
-    const keepN = state.aetherUpgrades.keep || 0;
-    const kept = (state.keepKeys || []).slice(0, keepN);
+    const keepN = Math.min(3, state.aetherUpgrades.keep || 0);
+    const kept = sanitizeKeepKeys(state.keepKeys, state.global).slice(0, keepN);
     const oldGlobal = state.global;
     state.global = emptyGlobal();
     for (let i = 0; i < kept.length; i++) {
       if (oldGlobal[kept[i]]) state.global[kept[i]] = oldGlobal[kept[i]];
     }
-    state.keepKeys = [];
+    /* Selection stays until the player changes it, including across prestige. */
+    state.keepKeys = sanitizeKeepKeys(state.keepKeys, null);
     state.toolPick = null;
     state.buffs = [];
     state.goldenWindow = 0;
@@ -1206,13 +1252,7 @@
 
   function gateMet(state, index) {
     if (index <= 0) return true;
-    if (state.boards.length < index) return false;
-    const need = B().def(index).gateExp || 1;
-    let best = 0;
-    for (let i = 0; i < state.boards.length; i++) {
-      if ((state.boards[i].highestExp || 0) > best) best = state.boards[i].highestExp;
-    }
-    return best >= need;
+    return state.boards.length >= index;
   }
 
   function unlockBoard(state, rng) {
@@ -1280,6 +1320,10 @@
     aetherBreakdown: aetherBreakdown,
     canPrestige: canPrestige,
     prestige: prestige,
+    ownedKeepableGlobals: ownedKeepableGlobals,
+    sanitizeKeepKeys: sanitizeKeepKeys,
+    setKeepKeys: setKeepKeys,
+    keystonesUnlocked: keystonesUnlocked,
     buyUpgrade: buyUpgrade,
     buyMax: buyMax,
     buyLevels: buyLevels,
