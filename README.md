@@ -2,6 +2,7 @@
 
 A static idle 2048 game. The Hand Kiln is manual, like the big cookie: it only moves when you slide it, and worked hard it earns the most. Automated lines are bought later, cost more as they pile up, and pay more to match. Prestige turns lifetime Flux into Aether on Cookie Clicker’s cube-root curve. Nothing leaves the browser.
 
+version 3
 ## Play
 
 Open `index.html`, or serve the folder:
