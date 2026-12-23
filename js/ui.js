@@ -177,6 +177,7 @@
       card.dataset.i = String(board.index);
       card.dataset.band = String(def.band);
       if (def.accent) card.style.setProperty('--accent', def.accent);
+      applyPalette(card, def);
       const head = h('button', 'board-head');
       head.type = 'button';
       head.appendChild(h('span', 'chev', board.collapsed ? '+' : '–'));
@@ -266,15 +267,41 @@
     return card ? card.querySelector('.grid') : null;
   }
 
+  function applyPalette(card, def) {
+    const pal = def && def.palette;
+    if (!pal) return;
+    for (let i = 1; i <= 11; i++) {
+      if (pal[i]) {
+        card.style.setProperty('--t' + i, pal[i][0]);
+        card.style.setProperty('--c' + i, pal[i][1]);
+      }
+    }
+    if (pal.super) {
+      card.style.setProperty('--ts', pal.super[0]);
+      card.style.setProperty('--cs', pal.super[1]);
+    }
+  }
+
+  function customFace(exp) {
+    const s = state();
+    if ((s.aetherUpgrades.palette || 0) < 5) return null;
+    if (s.settings.theme !== 'custom') return null;
+    const images = s.settings.tileImages || [];
+    for (let i = 0; i < images.length; i++) {
+      const item = images[i];
+      if (!item) continue;
+      if (typeof item === 'string') {
+        if ((exp % images.length) === i) return { src: item, pixel: false };
+      } else if (item.exp === exp && item.src) return item;
+    }
+    return null;
+  }
+
   function tileClass(board, tile) {
     const exp = tile.exp;
     let cls = 'tile e' + Math.min(exp, 11);
     if (exp >= 12) cls += ' super';
     if (tile.golden) cls += ' golden';
-    const images = state().settings.tileImages || [];
-    if (state().settings.theme === 'custom' && images.length && (state().aetherUpgrades.palette || 0) >= 5) {
-      cls += ' custom-face';
-    }
     return cls;
   }
 
@@ -284,7 +311,8 @@
     el.style.setProperty('--c', tile.c);
     const pick = state().toolPick;
     const marked = pick && pick.first === tile.id;
-    const sig = tile.exp + '|' + (tile.golden ? 1 : 0) + '|' + text + '|' + state().settings.theme + '|' + (marked ? 1 : 0);
+    const face = customFace(tile.exp);
+    const sig = tile.exp + '|' + (tile.golden ? 1 : 0) + '|' + text + '|' + state().settings.theme + '|' + (marked ? 1 : 0) + '|' + (face ? face.src.length : 0);
     if (el.dataset.sig === sig && !(flags && (flags.pop || flags.spawn))) return;
     el.dataset.sig = sig;
     el.className = tileClass(board, tile) + (marked ? ' marked' : '');
@@ -292,10 +320,10 @@
     el.replaceChildren();
     const label = h('span', 'label', text);
     el.appendChild(label);
-    if (tile.golden) el.appendChild(h('span', 'star', '✦'));
-    const images = state().settings.tileImages || [];
-    if (el.classList.contains('custom-face')) {
-      el.style.backgroundImage = 'url(' + images[tile.exp % images.length] + ')';
+    if (face) {
+      el.classList.add('custom-face');
+      if (face.pixel) el.classList.add('pixel-face');
+      el.style.backgroundImage = 'url(' + face.src + ')';
     } else el.style.backgroundImage = '';
     if (flags && flags.pop) el.classList.add('pop');
     if ((flags && flags.spawn) || tile.fresh) el.classList.add('spawn');
