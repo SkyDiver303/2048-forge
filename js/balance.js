@@ -409,10 +409,17 @@
     bannerSeconds: bannerSeconds,
     burstMult: burstMult,
     bursarRate: bursarRate,
-    jamRefund: function (state) {
+    jamCover: function (state) {
       const lv = (state.aetherUpgrades && state.aetherUpgrades.insurance) || 0;
       if (!lv) return 0;
       return Math.min(0.8, 0.1 + 0.05 * (lv - 1));
+    },
+    jamRemoveFraction: function (state) {
+      const cover = this.jamCover(state);
+      return (1 / 3) * (1 - cover);
+    },
+    jamRefund: function () {
+      return 0;
     },
     bankedPower: function (state) {
       const lv = (state.aetherUpgrades && state.aetherUpgrades.dragon) || 0;

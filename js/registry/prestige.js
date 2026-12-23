@@ -144,9 +144,9 @@
       effect: 'Payout = 20% + 10% × (level − 1), so level 6 is 70%.',
       cost: geom(6, 4, 1.85) },
     { key: 'insurance', name: 'Jam Insurance', icon: 'jam', once: false, max: 15,
-      blurb: 'A jammed board refunds some of the destroyed face value. Starts at 10% and climbs to 80%.',
+      blurb: 'A jam removes fewer tiles. Cover starts at 10% and climbs slowly to 80%.',
       formula: '2 × 1.55^level, cap 15',
-      effect: 'Refund = min(80%, 10% + 5% × (level − 1)). Level 15 is 80%.',
+      effect: 'Cover = min(80%, 10% + 5% × (level − 1)). Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).',
       cost: geom(15, 2, 1.55) }
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

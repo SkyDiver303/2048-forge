@@ -121,33 +121,45 @@
     assert(!E.buyUpgrade(state, kiln, 'spawn'), 'the hand kiln cannot buy a slide engine');
   })();
 
-  (function softLockRemovesTheTopThenAQuarter() {
+  (function softLockRemovesAboutAThirdAtRandom() {
     const state = fresh(5);
     const kiln = state.boards[0];
     kiln.tiles = [];
     let id = 1;
     for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        kiln.tiles.push({ id: id, r: r, c: c, exp: id === 16 ? 10 : 1 + ((id - 1) % 4), golden: false });
-        id++;
-      }
-    }
-    kiln.nextId = id;
-    E.recomputeHighest(kiln);
-    assert(!E.canMove(kiln) || true);
-    /* Force a jammed board: all unique exponents. */
-    kiln.tiles = [];
-    id = 1;
-    for (let r = 0; r < 4; r++) {
       for (let c = 0; c < 4; c++) kiln.tiles.push({ id: id, r: r, c: c, exp: id++, golden: false });
     }
     kiln.nextId = id;
+    E.recomputeHighest(kiln);
     assert(!E.canMove(kiln), 'unique full board is stuck');
-    const removed = E.softLock(kiln, mulberry32(9));
-    assert(removed.some(function (t) { return t.exp === 16; }), 'the highest tile is destroyed');
-    assert(!kiln.tiles.some(function (t) { return t.exp === 16; }), 'no 2^16 remains');
-    assert(kiln.tiles.length < 15, 'more than the champion is removed');
+    const removed = E.softLock(state, kiln, mulberry32(9));
+    assertEqual(removed.length, 5, '16 tiles lose floor(16/3) = 5');
+    assertEqual(kiln.tiles.length, 11, 'eleven tiles remain');
     assert(E.sane(kiln), 'sane after a jam');
+    const keptHigh = kiln.tiles.some(function (t) { return t.exp === 16; });
+    assert(keptHigh || removed.some(function (t) { return t.exp === 16; }), 'the old champion may survive');
+    state.aetherUpgrades.insurance = 1;
+    kiln.tiles = [];
+    id = 1;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) kiln.tiles.push({ id: id, r: r, c: c, exp: ((id - 1) % 8) + 1, golden: false });
+    }
+    kiln.nextId = 17;
+    const insured = E.softLock(state, kiln, mulberry32(9));
+    assertEqual(insured.length, 4, 'level 1 cover removes floor(16 × 0.3) = 4');
+    state.aetherUpgrades.insurance = 15;
+    kiln.tiles = [];
+    id = 1;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) kiln.tiles.push({ id: id, r: r, c: c, exp: ((id - 1) % 8) + 1, golden: false });
+    }
+    const late = E.softLock(state, kiln, mulberry32(4));
+    assertEqual(late.length, 1, 'level 15 removes floor(16 × 1/3 × 0.2) = 1');
+    assertClose(B.jamCover({ aetherUpgrades: { insurance: 15 } }), 0.8, 1e-9, 'cover caps at 80%');
+    kiln.tiles = [];
+    E.softLock(state, kiln, mulberry32(1));
+    assertEqual(kiln.tiles.length, 1, 'an empty board is seeded');
+    assertEqual(kiln.tiles[0].exp, 1, 'the seed is a 2');
     const result = E.manual(state, kiln, 'left', mulberry32(3));
     assert(result.softLock || result.changed || E.canMove(kiln), 'a stuck kiln can be struck');
   })();

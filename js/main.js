@@ -147,7 +147,7 @@
       UI.flush(target.id);
       const result = E.manual(state, target, dir, rng);
       if (!result.changed) { UI.nudge(target.id); return; }
-      if (result.softLock) UI.toast('Jam cleared: highest tiles scrapped');
+      if (result.softLock) UI.toast('Jam cleared: about a third of the tiles scrapped');
       UI.play({ packets: [{ boardId: target.id, events: result.events || [], salvaged: result.salvaged || [], spawn: result.spawn || null }] });
       UI.refresh();
     },

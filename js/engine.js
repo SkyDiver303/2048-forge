@@ -267,32 +267,24 @@
   }
 
   /**
-   * No legal moves: delete every highest-value tile, then a random 25% of what remains.
-   * Crown Works scraps an extra 10%. An emptied board is seeded with a single 2.
+   * No legal moves: remove about one third of the tiles at random.
+   * Jam Insurance lowers that fraction. Crown Works uses the same rule.
+   * An emptied board is seeded with a single 2.
    */
-  function softLock(board, rng) {
+  function softLock(state, board, rng) {
     const tiles = board.tiles.slice();
-    if (!tiles.length) return [];
-    let maxE = 0;
-    for (let i = 0; i < tiles.length; i++) if (tiles[i].exp > maxE) maxE = tiles[i].exp;
-    const removed = [];
-    const keep = [];
-    for (let i = 0; i < tiles.length; i++) {
-      if (tiles[i].exp === maxE) removed.push(tiles[i]);
-      else keep.push(tiles[i]);
+    if (!tiles.length) {
+      board.tiles.push({ id: board.nextId++, r: 0, c: 0, exp: 1, golden: false });
+      recomputeHighest(board);
+      return [];
     }
-    const killN = Math.floor(keep.length * 0.25);
-    const shuffled = shuffle(keep, rng);
-    const extra = shuffled.slice(0, killN);
-    let survivors = shuffled.slice(killN);
-    for (let i = 0; i < extra.length; i++) removed.push(extra[i]);
-    if (B().def(board.index).twist === 'crown' && survivors.length) {
-      const more = Math.floor(survivors.length * 0.1);
-      const again = shuffle(survivors, rng);
-      for (let i = 0; i < more; i++) removed.push(again[i]);
-      survivors = again.slice(more);
-    }
-    board.tiles = survivors;
+    const frac = B().jamRemoveFraction(state || {});
+    let killN = Math.floor(tiles.length * frac + 1e-9);
+    if (killN < 1) killN = 1;
+    if (killN > tiles.length) killN = tiles.length;
+    const shuffled = shuffle(tiles, rng);
+    const removed = shuffled.slice(0, killN);
+    board.tiles = shuffled.slice(killN);
     if (!board.tiles.length) {
       board.tiles.push({ id: board.nextId++, r: 0, c: 0, exp: 1, golden: false });
     }
@@ -450,7 +442,7 @@
   function spawnIntoBody(state, board, rng) {
     if (board.tiles.length >= board.size * board.size) {
       if (!canMove(board)) {
-        const removed = softLock(board, rng);
+        const removed = softLock(state, board, rng);
         refund(state, board, removed);
         const spawned = rollSpawn(state, board, rng);
         return { spawn: spawned, salvaged: removed, paused: !spawned };
@@ -519,7 +511,7 @@
     }
     board.stuck += 1;
     if (!canMove(board) || board.stuck >= 8) {
-      const removed = softLock(board, rng);
+      const removed = softLock(state, board, rng);
       refund(state, board, removed);
       board.stuck = 0;
       return { changed: removed.length > 0, events: [], merges: 0, mergeValue: 0, salvaged: removed, spawn: null };
@@ -529,7 +521,7 @@
 
   function resolveJam(state, board, rng) {
     if (canMove(board)) return null;
-    const removed = softLock(board, rng);
+    const removed = softLock(state, board, rng);
     refund(state, board, removed);
     return removed;
   }
