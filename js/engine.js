@@ -1252,13 +1252,7 @@
 
   function gateMet(state, index) {
     if (index <= 0) return true;
-    if (state.boards.length < index) return false;
-    const need = B().def(index).gateExp || 1;
-    let best = 0;
-    for (let i = 0; i < state.boards.length; i++) {
-      if ((state.boards[i].highestExp || 0) > best) best = state.boards[i].highestExp;
-    }
-    return best >= need;
+    return state.boards.length >= index;
   }
 
   function unlockBoard(state, rng) {

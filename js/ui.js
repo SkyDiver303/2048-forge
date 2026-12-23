@@ -645,17 +645,15 @@
     const next = s.boards.length;
     if (next < B().BOARD_CAP) {
       const price = B().unlockCost(next, s.aetherUpgrades.charter || 0);
-      const gate = E().gateMet(s, next);
       const nd = B().def(next);
       const btn = h('button', 'wide once');
       btn.type = 'button';
       btn.appendChild(iconEl(nd.icon));
       btn.appendChild(h('strong', '', 'Open ' + nd.name));
-      btn.appendChild(h('span', '', (gate ? '' : 'Need a ' + F().formatTile(nd.gateExp) + '. ') + money(price)));
-      btn.disabled = !gate || s.flux < price;
+      btn.appendChild(h('span', '', money(price)));
+      btn.disabled = s.flux < price;
       btn.dataset.price = String(price);
-      btn.dataset.gate = gate ? '1' : '0';
-      btn.classList.toggle('afford', gate && s.flux >= price);
+      btn.classList.toggle('afford', s.flux >= price);
       btn.addEventListener('click', function () { api.unlock(); });
       panel.appendChild(btn);
     }
@@ -1195,7 +1193,7 @@
       section('Prestige upgrades', GF.registry.prestige);
       host.appendChild(h('h3', '', 'Boards'));
       GF.registry.boards.forEach(function (b) {
-        host.appendChild(h('p', '', b.name + ': ' + b.blurb + (b.gateExp ? ' Needs a ' + F().formatTile(b.gateExp) + ' somewhere before it can be bought.' : '')));
+        host.appendChild(h('p', '', b.name + ': ' + b.blurb + (b.index ? ' Opens for Flux, in order.' : '')));
       });
       host.appendChild(h('h3', '', 'Page themes'));
       host.appendChild(h('p', '', B().THEMES.map(function (t) { return t.name; }).join(', ') + '. Palette Press unlocks them. The last level allows tile images uploaded from this browser.'));
@@ -1226,7 +1224,7 @@
   function showIntro() {
     const wrap = h('div');
     wrap.appendChild(h('h2', '', 'The hand kiln'));
-    wrap.appendChild(h('p', '', 'Slide with arrows, WASD, or a swipe. The kiln does not move itself. Heat it with your own hands and it out-earns a quiet line. A 2048 anywhere lets you open the first automated board.'));
+    wrap.appendChild(h('p', '', 'Slide with arrows, WASD, or a swipe. The kiln does not move itself. Heat it with your own hands and it out-earns a quiet line. The first automated board opens for Flux alone.'));
     wrap.appendChild(h('p', '', 'Lifetime Flux crystallizes into Aether. Prestige is slow, and it is supposed to be.'));
     const go = h('button', 'primary', 'Light it');
     go.type = 'button';

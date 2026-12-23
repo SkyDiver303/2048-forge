@@ -324,8 +324,6 @@
     unlockTo: function (n) {
       while (state.boards.length < n) {
         const index = state.boards.length;
-        const prev = state.boards[state.boards.length - 1];
-        prev.highestExp = Math.max(prev.highestExp, GF.balance.def(index).gateExp || 1);
         state.flux += (GF.balance.unlockCost(index, 0) || 0) + 1;
         E.unlockBoard(state, rng);
       }

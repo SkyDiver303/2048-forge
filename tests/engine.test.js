@@ -95,10 +95,8 @@
   (function titheIsACutNotADoubleCount() {
     const state = fresh(3);
     state.flux = 1e9;
-    state.boards[0].highestExp = 11;
-    state.boards[0].tiles[0].exp = 11;
     const board = E.unlockBoard(state, mulberry32(1));
-    assert(board && board.index === 1, 'apprentice unlocks once the gate is met');
+    assert(board && board.index === 1, 'apprentice unlocks for Flux alone');
     const report = E.incomeReport(state);
     assertClose(report.perSecond, report.own0 + report.auto + report.tithe, 1e-6, 'total adds the cut once');
     assert(report.tithe > 0 && report.tithe < report.auto, 'tithe is a fraction of the lines');
@@ -263,12 +261,8 @@
   (function simulationStaysSane() {
     const rng = mulberry32(42);
     const state = E.createGame(rng, 0);
-    state.boards[0].highestExp = 10;
-    state.boards[0].tiles[0].exp = 10;
     state.flux = 1e15;
     while (state.boards.length < 4) {
-      const prev = state.boards[state.boards.length - 1];
-      prev.highestExp = Math.max(prev.highestExp, B.def(state.boards.length).gateExp || 1);
       E.unlockBoard(state, rng);
     }
     E.simulate(state, 40, rng, { budgetMs: 3000 });

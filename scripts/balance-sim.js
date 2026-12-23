@@ -50,7 +50,7 @@ function stamp(key) {
 
 function consider() {
   const next = state.boards.length;
-  if (next < B.BOARD_CAP && E.gateMet(state, next)) {
+  if (next < B.BOARD_CAP) {
     const price = B.unlockCost(next, state.aetherUpgrades.charter || 0);
     if (price != null && state.flux >= price) {
       E.unlockBoard(state, rng);
@@ -59,7 +59,7 @@ function consider() {
       return;
     }
   }
-  const saving = next < B.BOARD_CAP && E.gateMet(state, next)
+  const saving = next < B.BOARD_CAP
     ? B.unlockCost(next, state.aetherUpgrades.charter || 0)
     : null;
   function room(price) {
