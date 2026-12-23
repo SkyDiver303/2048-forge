@@ -40,7 +40,7 @@ For each board:
 sum          = Σ face × (golden ? goldenValue : 1)
 highestBonus = highestFace × highestExp × coefficient × (1 + bursarRate × bursar)
 coefficient  = 0.50 normally, 0.70 on Wide Floor, 0.85 on Bulk Crucible
-goldenValue  = 2 + 0.2 × Golden Ratio levels   (+1 more on Gilded Press)
+goldenValue  = 2 + 0.2 × Golden Ratio levels   (+2 more on Gilded Press)
 goldenBoard  = 1 + 0.04 × (golden tiles on that board)
 
 own          = (sum + highestBonus) × goldenBoard
@@ -49,7 +49,7 @@ own          = (sum + highestBonus) × goldenBoard
 
 `boardScale` is 1 on the Hand Kiln and `1.42^(index-1) × twist.prod` on line `index` (Apprentice is index 1).
 
-`activity` is 1 on automated lines. On the Hand Kiln it is `0.15 + (heat / heatCap) × 2.35`, so a cold kiln earns 15% of its tile value and a fully hot one earns 2.5×. Heat rises by 1 on each hands-on slide that changes the board, and falls by 1 every `3.2 × (1 + 0.20×Lasting Heat + 0.35×Heat Bellows)` seconds. Cap is `6 + Heat Bellows`.
+`activity` is 1 on automated lines. On the Hand Kiln it is `0.15 + (heat / heatCap) × 2.35`, so a cold kiln earns 15% of its tile value and a fully hot one earns 2.5×. Heat rises by 1 on each hands-on slide that changes the board, and falls by 1 every `3.2 × (1 + 0.20×Lasting Heat + 0.35×Heat Bellows)` seconds. Cap is `6 + Heat Bellows`. The decay timer runs only while Heat is above 0. A cold kiln does not store idle time, so the next slide keeps its Heat for a full decay interval.
 
 `bursarRate` is 2.5% per Bursar level, 5% after Bursar II, and 10% after Bursar III. 10% is the end of that line.
 
@@ -57,7 +57,7 @@ own          = (sum + highestBonus) × goldenBoard
 
 Each board also adds `baked`, a flat Flux per second. Baked income is granted when that board fills and lasts only until prestige.
 
-Twist extras inside that product: Cornered ×1.25 while its biggest tile is in a corner; Black Furnace ×1.5 while it holds a 2048 or higher. Frenzy, from a hot ingot, is ×7 until it ends. Click Storm multiplies Hand Kiln bursts by 15 while it lasts.
+Twist extras inside that product: Cornered ×1.75 while its biggest tile is in a corner; Black Furnace ×1.5 while it holds a 2048 or higher; Gilded Press adds 8% per golden tile instead of 4%. If Crown Works is open, every other board is multiplied by `1 + 0.06 × Crown Works highest exponent`. Apprentice Line then adds 40% of the Hand Kiln’s income. Frenzy, from a hot ingot, is ×7 until it ends. Click Storm multiplies Hand Kiln bursts by 15 while it lasts.
 
 Tithe, added once at the end, is not part of any board’s own number:
 
@@ -73,8 +73,11 @@ The Hand Kiln’s displayed income is `handKilnOwn + tithe`.
 Instant Flux, separate from the per-second total:
 
 - Hand Kiln burst on a merge: `mergeValue × 1.15 × (1 + 0.5×Heavy Hands) × (2 if Manual Spark) × (1 + 0.25×Seasoned Hands) × (8 during the hands ingot)`.
+- Hand Kiln merge share: each merge also pays `kilnShare × other boards’ current Flux/s × merge count`. `kilnShare = 0.05 + 0.005×Tithe Contract + 0.005×Heavenly Tithe + 0.01×Kiln Chorus`.
 - Echo Kiln: `+0.5 × mergeValue` every merge.
-- Downwell: `+face` of each merge that creates a 16 or higher.
+- Downwell: every merge that makes 16 or more pays that tile’s value a second time.
+- Heavy Ingots: merges pay 50% extra. It spawns 4s at least 40% of the time, and 8s at least 18% of the time once it holds a 32.
+- Split Hearth: each merge has a 35% chance to split off a bonus tile one step smaller, if a cell is empty.
 
 ## Other formulas
 
@@ -115,15 +118,37 @@ Unlocking costs Flux only. There is no tile requirement. Boards still open in or
 | Heat Bellows | 8 | `round(90000 × 2.5^level)` |
 | Keen Eye | 8 | `round(63000 × 2.55^level)` |
 
-Spawn interval is `max(0.45, 6 × 0.935^level)` seconds, ×1.25 on Pair Press and ×1.40 on Bulk Crucible, then divided by `(1 + 0.03×Shared Gears + 0.08 if Overseer)`. Slide interval is `max(0.35, 4.5 × 0.935^level)`, ×1.30 on Heavy Ingots, same gear divisor. The Hand Kiln has no spawn timer and no slide timer.
+Spawn interval is `max(0.45, 6 × 0.935^level)` seconds, then divided by `(1 + 0.03×Shared Gears + 0.08 if Overseer)`. Pair Press and Bulk Crucible no longer spawn more slowly. Slide interval is `max(0.35, 4.5 × 0.935^level)`, same gear divisor. Heavy Ingots no longer slides more slowly. The Hand Kiln has no spawn timer and no slide timer.
 
-Golden chance is `min(0.42, 0.035 × level)`, plus 0.08 on Pair Press and 0.10 on Gilded Press, capped at 0.60. Spawn odds:
+Golden chance is `min(0.42, 0.035 × level)`, plus `0.10 + 0.012×level` on Pair Press and 0.18 on Gilded Press, capped at 0.70. Wide Floor starts at 5×5 and can grow to 9×9, so it stays larger than every other board, which start at 4×4 and stop at 8×8. Bulk Crucible starts at 4×4. Spawn odds:
 
 ```
 p8 = tier ≥ 8 ? min(0.04 × (tier − 7), 0.16) : 0
-p4 = min(0.07 × tier, 0.45) + 0.04×Rich Seed + 0.06×Keen Eye + (0.20 if Heavy Ingots)
+p4 = min(0.07 × tier, 0.45) + 0.04×Rich Seed + 0.06×Keen Eye
 p4 is then cut so p8 + p4 ≤ 0.80
 ```
+
+Heavy Ingots ignores that old +20% line. Its 4 chance is at least 40%, and once it holds a 32 its 8 chance is at least 18%.
+
+**Board perks.**
+
+| Board | Perk |
+| --- | --- |
+| Hand Kiln | Heat, plus each merge pays a share of the other boards’ income |
+| Apprentice Line | Copies 40% of Hand Kiln income |
+| Downwell | Every merge that makes 16 or more pays that tile’s value a second time |
+| Pair Press | Extra golden chance that grows with Golden Forge |
+| Wide Floor | Always larger than every other board, 5×5 up to 9×9, highest-tile coefficient 0.70 |
+| Echo Kiln | Every merge also pays half the new tile’s face value |
+| Heavy Ingots | Spawns 4s, later 8s, merges pay 50% extra |
+| Tithe Engine | Counts twice in the Hand Kiln tithe, with no income penalty |
+| Cornered | ×1.75 while its biggest tile is in a corner |
+| Black Furnace | ×1.5 while it holds 2048 or higher |
+| Cascade | Every fourth auto-slide slides again |
+| Gilded Press | +18% golden chance, golden tiles worth +2, +8% board income per golden tile |
+| Bulk Crucible | Highest-tile coefficient 0.85 |
+| Split Hearth | 35% of merges split off a bonus tile one step smaller |
+| Crown Works | Strongest line. Boosts every other board by 6% × its highest exponent |
 
 **Run upgrades** (Flux, reset on prestige). Repeatable: Flux Conduit `15000 × 2.15^level` (cap 40), Shared Gears `40000 × 2.25^level` (cap 25), Tithe Contract `25000 × 2.3^level` (cap 12), Bursar `60000 × 2.2^level` (cap 20). One-time: Open Ledger 2,500, Manual Spark 250,000, Ingot Bell 1,000,000, Jam Insurance 5,000,000, Wide Foundations 1,500,000, Overseer 8,000,000.
 

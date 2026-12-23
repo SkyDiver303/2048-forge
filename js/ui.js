@@ -1315,7 +1315,7 @@
         [B().KEYSTONE_NAME, 'Persistent currency from filling a board. The header count stays hidden until the first one is earned. Not reset on prestige. Things bought with it stay.'],
         ['Aether', 'Prestige currency from lifetime Flux. Not reset.'],
         ['Baked income', 'Flat Flux per second added to one board when it fills. Lasts only until prestige.'],
-        ['Heat', 'Hand Kiln meter. Sliding raises it. A hot kiln earns much more.'],
+        ['Heat', 'Hand Kiln meter. A successful slide raises it by 1. A cold kiln does not bank decay time, so Heat stays up after a pause. A hot kiln earns much more.'],
         ['Tithe', 'A cut of automated income paid to the Hand Kiln.'],
         ['Auto', 'Level 1 rotates directions. Higher levels choose better moves.']
       ].forEach(function (pair) {
@@ -1367,6 +1367,7 @@
       section('Global upgrades', GF.registry.global);
       section('Prestige upgrades', GF.registry.prestige);
       host.appendChild(h('h3', '', 'Boards'));
+      host.appendChild(h('p', '', 'Hand Kiln merges pay the usual burst, plus ' + 'a share of the other boards’ current income. The share starts at 5%. Tithe Contract and Heavenly Tithe each add 0.5% per level, and Kiln Chorus adds 1% per level.'));
       GF.registry.boards.forEach(function (b) {
         host.appendChild(h('p', '', b.name + ': ' + b.blurb + (b.index ? ' Opens for Flux, in order.' : '')));
       });
