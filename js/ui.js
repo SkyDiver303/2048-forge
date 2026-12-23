@@ -902,6 +902,11 @@
   }
 
   function refresh() {
+    if (page === 'prestige') {
+      paintHud();
+      paintPrestigePage();
+      return;
+    }
     if (page !== 'forge') {
       paintHud();
       return;
