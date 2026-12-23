@@ -686,14 +686,14 @@
   function paintAfford() {
     const s = state();
     const board = focused();
-    if (!board || tab !== 'board') return;
-    els.side.querySelectorAll('.buy').forEach(function (buy) {
-      fillUpgrade(buy, buy.dataset.key, board);
-    });
+    if (tab === 'board' && board) {
+      els.side.querySelectorAll('.buy').forEach(function (buy) {
+        fillUpgrade(buy, buy.dataset.key, board);
+      });
+    }
     els.side.querySelectorAll('.wide[data-price]').forEach(function (btn) {
       const price = Number(btn.dataset.price);
-      const gate = btn.dataset.gate !== '0';
-      const afford = gate && s.flux >= price;
+      const afford = s.flux >= price;
       btn.disabled = !afford;
       btn.classList.toggle('afford', afford);
     });
@@ -938,7 +938,7 @@
     paintHud();
     if (page === 'forge') {
       paintBoards();
-      if (tab === 'board') paintAfford();
+      paintAfford();
     }
   }
 
