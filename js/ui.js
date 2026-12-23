@@ -93,6 +93,8 @@
     const ingot = h('button', 'ingot');
     ingot.type = 'button';
     ingot.hidden = true;
+    ingot.setAttribute('aria-label', 'Hot ingot');
+    ingot.innerHTML = GF.registry.icons.svg('ingot');
     app.appendChild(ingot);
 
     els = {
@@ -861,7 +863,7 @@
       ['Hot ingots hit / missed', s.stats.goldenClicked + ' / ' + s.stats.goldenMissed],
       ['Offline speed', F().formatPct(B().offlineEff(s))],
       ['Offline cap', F().formatDuration(B().offlineCap(s))],
-      ['Next ingot', state().goldenWindow > 0 ? 'On the bench' : F().formatDuration(Math.max(0, s.goldenGap - s.goldenAcc))]
+      ['Next ingot', state().goldenWindow > 0 ? 'Falling' : F().formatDuration(Math.max(0, s.goldenGap - s.goldenAcc))]
     ];
     const table = h('table', 'stat-table');
     rows.forEach(function (pair) {
@@ -900,6 +902,22 @@
     paintHud();
   }
 
+  function paintIngot(s) {
+    if (!(s.goldenWindow > 0)) {
+      els.ingot.hidden = true;
+      return;
+    }
+    const fall = Math.max(1, s.goldenFall || B().bannerSeconds(s));
+    const progress = Math.max(0, Math.min(1, 1 - (s.goldenWindow / fall)));
+    const size = 56;
+    const x = (s.goldenX == null ? 0.5 : s.goldenX) * Math.max(0, window.innerWidth - size);
+    const y = -size + progress * (window.innerHeight + size);
+    els.ingot.hidden = false;
+    els.ingot.classList.toggle('snap', !!(s.perfLow || reduced()));
+    els.ingot.style.left = Math.round(x) + 'px';
+    els.ingot.style.top = Math.round(y) + 'px';
+  }
+
   function paintHud() {
     const s = state();
     const info = E().aetherBreakdown(s);
@@ -926,10 +944,7 @@
     document.body.dataset.theme = s.settings.theme || 'classic';
     document.body.classList.toggle('reduce-motion', reduced());
     document.body.classList.toggle('snap', !!s.perfLow);
-    if (s.goldenWindow > 0) {
-      els.ingot.hidden = false;
-      els.ingot.innerHTML = '<strong>Hot ingot</strong><span>Strike it. ' + Math.ceil(s.goldenWindow) + 's</span>';
-    } else els.ingot.hidden = true;
+    paintIngot(s);
   }
 
   function frame(dt) {
@@ -1365,7 +1380,7 @@
   GF.ui = {
     mount: mount, rebuildBoards: rebuildBoards, refresh: refresh, play: play, syncTiles: syncTiles,
     flush: flush, nudge: nudge, frame: frame, toast: toast, showIntro: showIntro, showOffline: showOffline,
-    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal,
+    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot,
     applySettings: applySettings
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

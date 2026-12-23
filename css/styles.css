@@ -269,12 +269,13 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .stat-table td:last-child, .stat-table th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 
 .ingot {
-  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
-  z-index: 40; background: #edc22e; color: #24180f;
-  border: 3px solid var(--line); box-shadow: var(--shadow);
-  padding: 10px 16px; min-width: 240px; text-align: left;
+  position: fixed; left: 0; top: 0;
+  z-index: 40; width: 56px; height: 56px; padding: 0;
+  background: transparent; border: 0; box-shadow: none;
+  pointer-events: auto;
 }
-.ingot strong { display: block; font-family: var(--serif); font-size: 18px; }
+.ingot .px { width: 56px; height: 56px; }
+.ingot.snap { transition: none; }
 .modal-back {
   position: fixed; inset: 0; z-index: 50;
   background: rgba(36, 24, 15, 0.45);
