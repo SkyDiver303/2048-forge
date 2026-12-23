@@ -217,15 +217,41 @@
       if (key === 'theme' || key === 'notation') UI.syncTiles();
       persist();
     },
-    addTileImage: function (url) {
-      if ((state.aetherUpgrades.palette || 0) < 5) return;
+    addTileImage: function (url, exp, pixel) {
+      if ((state.aetherUpgrades.palette || 0) < 5) return false;
+      if (!url || String(url).indexOf('data:image/') !== 0) return false;
+      const face = Math.max(1, Math.min(30, Math.floor(Number(exp) || 1)));
       state.settings.tileImages = state.settings.tileImages || [];
-      state.settings.tileImages.push(url);
-      if (state.settings.tileImages.length > 6) state.settings.tileImages.shift();
+      state.settings.tileImages = state.settings.tileImages.filter(function (item) {
+        if (typeof item === 'string') return false;
+        return item && item.exp !== face;
+      });
+      state.settings.tileImages.push({ exp: face, src: url, pixel: !!pixel });
+      if (state.settings.tileImages.length > 16) state.settings.tileImages.shift();
       state.settings.theme = 'custom';
       UI.applySettings();
       UI.syncTiles();
       persist();
+      return true;
+    },
+    setTileImageExp: function (index, exp) {
+      const list = state.settings.tileImages || [];
+      const item = list[index];
+      if (!item || typeof item === 'string') return;
+      const face = Math.max(1, Math.min(30, Math.floor(Number(exp) || 1)));
+      state.settings.tileImages = list.filter(function (other, i) {
+        return i === index || !other || other.exp !== face;
+      });
+      item.exp = face;
+      persist();
+      UI.syncTiles();
+    },
+    removeTileImage: function (index) {
+      const list = state.settings.tileImages || [];
+      if (index < 0 || index >= list.length) return;
+      list.splice(index, 1);
+      persist();
+      UI.syncTiles();
     },
     dismissIntro: function () { state.seenIntro = true; persist(); }
   };

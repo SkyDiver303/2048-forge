@@ -462,5 +462,29 @@
     assertEqual(E.keystonesUnlocked(loaded), true, 'keystone purchases keep the currency unlocked');
   })();
 
+  (function tileImagesMigrateAndReload() {
+    const state = fresh(3);
+    state.aetherUpgrades.palette = 5;
+    state.settings.theme = 'custom';
+    state.settings.tileImages = [
+      { exp: 3, src: 'data:image/png;base64,aaa', pixel: true },
+      { exp: 5, src: 'data:image/jpeg;base64,bbb', pixel: false }
+    ];
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save mapped tile images');
+    const loaded = S.load(mem);
+    assertEqual(loaded.settings.tileImages.length, 2, 'mapped images reload');
+    assertEqual(loaded.settings.tileImages[0].exp, 3, 'first image keeps its tile number');
+    assertEqual(loaded.settings.tileImages[1].exp, 5, 'second image keeps its tile number');
+    assertEqual(loaded.settings.tileImages[0].pixel, true, 'pixel flag reloads');
+    const legacy = JSON.parse(mem.getItem(S.KEY));
+    legacy.settings.tileImages = ['data:image/png;base64,ccc', 'data:image/jpeg;base64,ddd'];
+    mem.setItem(S.KEY, JSON.stringify(legacy));
+    const migrated = S.load(mem);
+    assertEqual(migrated.settings.tileImages[0].exp, 1, 'legacy first image maps to tile 2');
+    assertEqual(migrated.settings.tileImages[1].exp, 2, 'legacy second image maps to tile 4');
+    assertEqual(migrated.settings.tileImages[0].src.indexOf('data:image/'), 0, 'legacy image data stays');
+  })();
+
   console.log('  assertions held');
 })();
