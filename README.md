@@ -96,24 +96,24 @@ The prestige page is closed during normal play. Press Prestige when the button i
 **Board unlock.** Boards open in order, up to 15, from the global upgrade list. The next board costs
 
 ```
-round(2500000 × 2.25^(index-1) × (1 − min(0.30, 0.05×Factory Charter)))
+round(2200000 × 2.25^(index-1) × (1 − min(0.30, 0.05×Factory Charter)))
 ```
 
-and the forge must already have forged a tile of exponent `gateExp` on some board (2048 for the Apprentice Line, then higher). Index 0 is the Hand Kiln and is free. Auto cannot be bought on the Hand Kiln.
+Unlocking costs Flux only. There is no tile requirement. Boards still open in order. Index 0 is the Hand Kiln and is free. Auto cannot be bought on the Hand Kiln.
 
-**Per-board upgrade costs.** Price of the next level, then multiplied by `1.55^(index-1)` on automated lines (the Hand Kiln is ×1). Wide Foundations halves the first Expand Grid purchase on each line.
+**Per-board upgrade costs.** Price of the next level, then multiplied by `1.75^(index-1)` on automated lines (the Hand Kiln is ×1). Early local prices are about 10% below the previous list. Wide Foundations halves the first Expand Grid purchase on each line.
 
 | Upgrade | Cap | Base price |
 | --- | --- | --- |
-| Spawn Rate | 48 | `round(800 × 1.62^level)` |
-| Slide Engine | 48 | `round(1200 × 1.64^level)` |
-| Merge Computer | 6 | 25K, 160K, 900K, 5M, 28M, 140M |
-| Expand Grid | until 8×8 | 50K, 420K, 3.6M, 28M |
-| Golden Forge / Touch | 14 | `round(12000 × 2.15^level)` |
-| Hotter Ingots | 18 | `round(8000 × 2.2^level)` |
-| Heavy Hands | 8 | `round(25000 × 2.5^level)` |
-| Heat Bellows | 6 | `round(40000 × 2.4^level)` |
-| Keen Eye | 8 | `round(30000 × 2.5^level)` |
+| Spawn Rate | 60 | `round(7200 × 1.72^level)` |
+| Slide Engine | 60 | `round(10800 × 1.74^level)` |
+| Auto | 6 | 72K, 540K, 3.6M, 22M, 108M, 540M |
+| Expand Grid | until 8×8 | 180K, 1.44M, 10.8M, 72M |
+| Golden Forge / Touch | 16 | `round(45000 × 2.25^level)` |
+| Stoke | 12 | `round(36000 × 2.3^level)` |
+| Heavy Hands | 8 | `round(72000 × 2.6^level)` |
+| Heat Bellows | 8 | `round(90000 × 2.5^level)` |
+| Keen Eye | 8 | `round(63000 × 2.55^level)` |
 
 Spawn interval is `max(0.45, 6 × 0.935^level)` seconds, ×1.25 on Pair Press and ×1.40 on Bulk Crucible, then divided by `(1 + 0.03×Shared Gears + 0.08 if Overseer)`. Slide interval is `max(0.35, 4.5 × 0.935^level)`, ×1.30 on Heavy Ingots, same gear divisor. The Hand Kiln has no spawn timer and no slide timer.
 
@@ -133,7 +133,9 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 **Offline.** A gap under 20 seconds runs at full speed. A longer gap is capped at `(20 + 15×Deep Vault)` minutes of wall time, then multiplied by offline speed `min(0.90, 0.10 + 0.04×Idle Embers)` before the boards are simulated. Early on, an hour away is about six minutes of work, and only if it fits in the 20-minute cap (so two minutes of work). The welcome-back popup shows after 30 seconds away when the mint was more than 1 Flux.
 
-**Soft-lock.** If a board has no legal move, every tile of the highest exponent is removed, then `floor(0.25 × remaining)` other tiles are removed at random. Crown Works then removes another `floor(0.10 × survivors)`. If that empties the board, one 2 is placed. Jam Insurance is a prestige upgrade: level 1 refunds 10% of the destroyed face value, and each further level adds 5%, capped at 80%.
+**Soft-lock.** If a board has no legal move, a random `max(1, floor(tileCount / 3))` tiles are removed. Crown Works uses that same rule; the old extra 10% scrap is gone until a later chunk replaces that perk. If that empties the board, one 2 is placed. Jam Insurance stays in the prestige tree. It no longer refunds face value. Cover = `min(80%, 10% + 5% × (level − 1))`. Tiles removed = `max(1, floor(tileCount × (1/3) × (1 − cover)))`. Level 1 covers 10% of the scrap, and level 15 covers 80%.
+
+**Admin.** Settings still holds Admin. Each press grants `1e18` Flux, 5,000 Aether on hand, and 2,000 Keystones. Admin Aether is not added to the claimed total. After the first press, Settings also shows Grant again and Unlock all boards.
 
 **Auto.** Level 1 rotates directions (the old cycle). Higher levels choose slides by merge count, then merge value, then corners, then a short lookahead. There is no Cycle control.
 
