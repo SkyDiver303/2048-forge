@@ -100,6 +100,34 @@
     const report = E.incomeReport(state);
     assertClose(report.perSecond, report.own0 + report.auto + report.tithe, 1e-6, 'total adds the cut once');
     assert(report.tithe > 0 && report.tithe < report.auto, 'tithe is a fraction of the lines');
+    const kilnOwn = report.own0;
+    const apprentice = report.parts.filter(function (p) { return p.index === 1; })[0];
+    assert(apprentice.perSecond > apprentice.core.perSecond, 'apprentice copies kiln income');
+    assertClose(apprentice.perSecond, apprentice.core.perSecond + 0.4 * kilnOwn, 1e-6, 'apprentice copy is 40%');
+  })();
+
+  (function downwellPaysSixteenAgain() {
+    const state = fresh(4);
+    state.flux = 1e12;
+    E.unlockBoard(state, mulberry32(1));
+    E.unlockBoard(state, mulberry32(1));
+    const well = state.boards[2];
+    well.tiles = [
+      { id: 1, r: 0, c: 0, exp: 3, golden: false },
+      { id: 2, r: 0, c: 1, exp: 3, golden: false }
+    ];
+    well.nextId = 3;
+    const before = state.flux;
+    E.manual(state, well, 'left', mulberry32(2));
+    assert(state.flux >= before + 16, 'a merge to 16 pays the tile value a second time');
+  })();
+
+  (function wideFloorStaysLargest() {
+    assertEqual(B.startSize(4), 5, 'wide floor starts at 5');
+    assertEqual(B.maxSize(4), 9, 'wide floor can reach 9');
+    assertEqual(B.maxSize(1), 8, 'other lines stop at 8');
+    assertEqual(B.startSize(12), 4, 'bulk crucible no longer starts at 6');
+    assert(B.maxSize(4) > B.maxSize(12), 'wide floor ends larger than bulk');
   })();
 
   (function manualBurstAndNoAutoUpgrade() {

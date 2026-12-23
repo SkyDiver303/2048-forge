@@ -115,6 +115,7 @@
     let merges = 0;
     let mergeValue = 0;
     let highMergeValue = 0;
+    let mergeExp = 1;
     let changed = false;
 
     for (let i = 0; i < n; i++) {
@@ -136,6 +137,7 @@
           merges += 1;
           mergeValue += value;
           if (exp >= 4) highMergeValue += value;
+          if (exp > mergeExp) mergeExp = exp;
           changed = true;
           if (collect) {
             events.push({
@@ -165,11 +167,11 @@
 
     if (nextTiles.length !== board.tiles.length) changed = true;
     if (!changed) {
-      return { changed: false, events: [], merges: 0, mergeValue: 0, highMergeValue: 0, salvaged: [], spawn: null };
+      return { changed: false, events: [], merges: 0, mergeValue: 0, highMergeValue: 0, mergeExp: 1, salvaged: [], spawn: null };
     }
     board.tiles = nextTiles;
     recomputeHighest(board);
-    return { changed: true, events: events, merges: merges, mergeValue: mergeValue, highMergeValue: highMergeValue, salvaged: [], spawn: null };
+    return { changed: true, events: events, merges: merges, mergeValue: mergeValue, highMergeValue: highMergeValue, mergeExp: mergeExp, salvaged: [], spawn: null };
   }
 
   function cornered(board) {
@@ -333,16 +335,42 @@
     return { lumps: gained, baked: sum };
   }
 
-  function twistMergePay(state, board, result) {
+  function otherBoardIncome(state) {
+    let sum = 0;
+    const report = incomeReport(state);
+    for (let i = 0; i < report.parts.length; i++) {
+      if (report.parts[i].index !== 0) sum += report.parts[i].perSecond;
+    }
+    return sum;
+  }
+
+  function twistMergePay(state, board, result, rng) {
     if (!result.merges) return 0;
     const twist = B().def(board.index).twist;
     let extra = 0;
     if (twist === 'echo') extra += result.mergeValue * 0.5;
     if (twist === 'downwell') extra += result.highMergeValue || 0;
-    if (board.index === 0) extra += result.mergeValue * B().burstMult(board, state);
+    if (twist === 'heavy') extra += result.mergeValue * 0.5;
+    if (board.index === 0) {
+      extra += result.mergeValue * B().burstMult(board, state);
+      extra += B().kilnShare(state) * otherBoardIncome(state) * result.merges;
+    }
     if (board.index > 0 && state.global && state.global['skim' + board.index]) extra += result.mergeValue * 0.15;
     pay(state, extra);
+    if (twist === 'split' && rng) {
+      for (let i = 0; i < result.merges; i++) {
+        if (rng() < 0.35) {
+          const exp = Math.max(1, (result.mergeExp || 2) - 1);
+          rollSpawnBonus(state, board, rng, exp);
+        }
+      }
+    }
     return extra;
+  }
+
+  function rollSpawnBonus(state, board, rng, exp) {
+    const golden = rng() < B().goldenChance(board.upgrades.golden || 0, board.index);
+    return spawnTile(state, board, rng, exp, golden);
   }
 
   function spawnTile(state, board, rng, exp, golden) {
@@ -450,9 +478,6 @@
       return { spawn: null, salvaged: [], paused: true };
     }
     const spawned = rollSpawn(state, board, rng);
-    if (spawned && B().def(board.index).twist === 'split' && rng() < 0.1) {
-      rollSpawn(state, board, rng);
-    }
     return { spawn: spawned, salvaged: [], paused: false };
   }
 
@@ -490,7 +515,7 @@
         board.slides = (board.slides || 0) + 1;
         if (result.merges) state.stats.totalMerges += result.merges;
         noteHighest(state, board);
-        twistMergePay(state, board, result);
+        twistMergePay(state, board, result, rng);
         const twist = B().def(board.index).twist;
         const again = (twist === 'cascade' && board.slides % 4 === 0);
         if (again) {
@@ -499,7 +524,7 @@
           if (extra.changed) {
             if (extra.merges) state.stats.totalMerges += extra.merges;
             noteHighest(state, board);
-            twistMergePay(state, board, extra);
+            twistMergePay(state, board, extra, rng);
             result.cascade = true;
           }
         }
@@ -550,7 +575,7 @@
     }
     if (result.merges) state.stats.totalMerges += result.merges;
     noteHighest(state, board);
-    result.burst = twistMergePay(state, board, result);
+    result.burst = twistMergePay(state, board, result, rng);
     const spawned = spawnInto(state, board, rng);
     result.spawn = spawned.spawn;
     result.salvaged = spawned.salvaged || [];
@@ -574,9 +599,9 @@
     const face = highestExp > 0 ? Math.pow(2, highestExp) : 0;
     let bonus = face * highestExp * B().bonusCoeff(board.index);
     bonus *= 1 + B().bursarRate(state) * ((state.global && state.global.bursar) || 0);
-    const goldenBoard = 1 + goldens * 0.04;
+    const goldenBoard = 1 + goldens * (B().def(board.index).twist === 'gilded' ? 0.08 : 0.04);
     let mult = B().boardProdScale(board.index) * B().activityMult(board) * B().permanentMult(state) * goldenBoard;
-    if (B().def(board.index).twist === 'corner' && cornered(board)) mult *= 1.25;
+    if (B().def(board.index).twist === 'corner' && cornered(board)) mult *= 1.75;
     if (B().def(board.index).twist === 'furnace' && board.highestExp >= 11) mult *= 1.5;
     if (B().frenzyOn(state)) mult *= 7;
     const perSecond = (sum + bonus) * mult + (board.baked || 0);
@@ -588,18 +613,33 @@
 
   function incomeReport(state) {
     const parts = [];
+    let crownExp = 0;
+    let crownIndex = -1;
+    for (let i = 0; i < state.boards.length; i++) {
+      if (B().def(state.boards[i].index).twist === 'crown') {
+        crownIndex = state.boards[i].index;
+        crownExp = state.boards[i].highestExp || 0;
+      }
+    }
+    const crownMult = crownIndex >= 0 ? B().crownBoost(crownExp) : 1;
     let auto = 0;
     let titheBase = 0;
     let own0 = 0;
     for (let i = 0; i < state.boards.length; i++) {
       const board = state.boards[i];
       const core = boardCore(state, board);
-      parts.push({ index: board.index, name: B().def(board.index).name, perSecond: core.perSecond, core: core });
-      if (board.index === 0) own0 = core.perSecond;
-      else {
-        auto += core.perSecond;
-        titheBase += B().def(board.index).twist === 'tithe' ? core.perSecond * 2 : core.perSecond;
+      let perSecond = core.perSecond;
+      if (crownIndex >= 0 && board.index !== crownIndex) perSecond *= crownMult;
+      parts.push({ index: board.index, name: B().def(board.index).name, perSecond: perSecond, core: core });
+      if (board.index === 0) own0 = perSecond;
+    }
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].index === 1) {
+        parts[i].perSecond += B().apprenticeShare * own0;
       }
+      if (parts[i].index === 0) continue;
+      auto += parts[i].perSecond;
+      titheBase += B().def(parts[i].index).twist === 'tithe' ? parts[i].perSecond * 2 : parts[i].perSecond;
     }
     const rate = B().titheRate(state);
     const tithe = titheBase * rate;
@@ -609,6 +649,7 @@
       auto: auto,
       tithe: tithe,
       titheRate: rate,
+      crownMult: crownMult,
       perSecond: own0 + auto + tithe
     };
   }
@@ -620,6 +661,10 @@
   function boardIncome(state, board) {
     const report = incomeReport(state);
     const core = boardCore(state, board);
+    let shown = core.perSecond;
+    for (let i = 0; i < report.parts.length; i++) {
+      if (report.parts[i].index === board.index) shown = report.parts[i].perSecond;
+    }
     if (board.index === 0) {
       return {
         sum: core.sum,
@@ -627,13 +672,21 @@
         highest: core.highest,
         highestBonus: core.highestBonus,
         goldens: core.goldens,
-        perSecond: core.perSecond + report.tithe,
-        own: core.perSecond,
+        perSecond: shown + report.tithe,
+        own: shown,
         tithe: report.tithe,
         mult: core.mult
       };
     }
-    return core;
+    return {
+      sum: core.sum,
+      highestExp: core.highestExp,
+      highest: core.highest,
+      highestBonus: core.highestBonus,
+      goldens: core.goldens,
+      perSecond: shown,
+      mult: core.mult
+    };
   }
 
   function rollGap(state, rng) {

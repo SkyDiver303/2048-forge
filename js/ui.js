@@ -483,13 +483,16 @@
       const heat = card.querySelector('[data-role="heat"]');
       if (heat) {
         heat.innerHTML = '';
-        heat.appendChild(h('b', '', 'Heat'));
+        heat.appendChild(h('b', '', 'Heat ' + (board.heat || 0) + '/' + B().heatCap(board)));
         const cap = B().heatCap(board);
         for (let i = 0; i < cap; i++) {
           const pip = h('i');
           if (i < (board.heat || 0)) pip.className = 'on';
           heat.appendChild(pip);
         }
+        const bonus = h('span', 'sub', 'Merge share ' + F().formatPct(B().kilnShare(s)) + ' of the other boards');
+        bonus.dataset.role = 'kiln-bonus';
+        heat.appendChild(bonus);
       }
     });
   }
