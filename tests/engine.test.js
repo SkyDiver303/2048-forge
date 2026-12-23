@@ -119,6 +119,25 @@
     assert(!E.buyUpgrade(state, kiln, 'spawn'), 'the hand kiln cannot buy a slide engine');
   })();
 
+  (function heatDoesNotBankIdleTime() {
+    const state = fresh(2);
+    const kiln = state.boards[0];
+    E.simulate(state, 8, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 0, 'idle kiln stays cold');
+    assertEqual(kiln.heatAcc || 0, 0, 'a cold kiln does not bank decay time');
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false }
+    ];
+    kiln.nextId = 3;
+    E.manual(state, kiln, 'left', mulberry32(1));
+    assertEqual(kiln.heat, 1, 'the slide heats the kiln');
+    E.simulate(state, 1, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 1, 'heat lasts through the first second');
+    E.simulate(state, 2.4, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 0, 'heat falls after the decay interval');
+  })();
+
   (function softLockRemovesAboutAThirdAtRandom() {
     const state = fresh(5);
     const kiln = state.boards[0];

@@ -544,7 +544,9 @@
     result.dir = dir;
     if (!result.changed) return result;
     if (board.index === 0) {
+      const wasCold = !(board.heat > 0);
       board.heat = Math.min(B().heatCap(board), (board.heat || 0) + 1);
+      if (wasCold) board.heatAcc = 0;
     }
     if (result.merges) state.stats.totalMerges += result.merges;
     noteHighest(state, board);
@@ -785,7 +787,8 @@
         for (let i = 0; i < state.boards.length; i++) {
           const b = state.boards[i];
           if (b.index === 0) {
-            b.heatAcc = (b.heatAcc || 0) + step;
+            if ((b.heat || 0) > 0) b.heatAcc = (b.heatAcc || 0) + step;
+            else b.heatAcc = 0;
           } else if (!picking(state, b)) {
             b.spawnAcc += step;
             b.slideAcc += step;
@@ -803,6 +806,7 @@
         kiln.heatAcc -= B().heatEvery(kiln, state);
         if (kiln.heatAcc < 0) kiln.heatAcc = 0;
         kiln.heat -= 1;
+        if (!(kiln.heat > 0)) kiln.heatAcc = 0;
         fired = true;
       }
       if (state.goldenLive && !(state.goldenWindow > 0)) {
