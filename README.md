@@ -57,7 +57,7 @@ own          = (sum + highestBonus) × goldenBoard
 
 Each board also adds `baked`, a flat Flux per second. Baked income is granted when that board fills and lasts only until prestige.
 
-Twist extras inside that product: Cornered ×1.25 while its biggest tile is in a corner; Black Furnace ×1.5 while it holds a 2048 or higher. Frenzy, from a hot ingot, is ×7 until it ends.
+Twist extras inside that product: Cornered ×1.25 while its biggest tile is in a corner; Black Furnace ×1.5 while it holds a 2048 or higher. Frenzy, from a hot ingot, is ×7 until it ends. Click Storm multiplies Hand Kiln bursts by 15 while it lasts.
 
 Tithe, added once at the end, is not part of any board’s own number:
 
@@ -129,7 +129,22 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 **Aether upgrades** cost `max(1, round(base × growth^level))` unless noted. The prestige page lists each one as `level/max`. Palette Press is 4, 12, 30, 80, 180 across five levels. Keep a Global is 55, 140, 320. Amplifier base 1 growth 1.62; Kiln Memory 1 / 1.7; Golden Ratio 1 / 1.75; Warm Start 1 / 1.8; Rich Seed 1 / 1.65; Heavenly Tithe base 2 growth 1.75; Seasoned Hands 1 / 1.8; Lasting Heat 1 / 1.65; Deep Vault 1 / 1.55; Idle Embers base 2 growth 1.6; Lucky Hour 1 / 1.7; Starter Crumbs 1 / 2.1; Factory Charter base 2 growth 1.7. Jam Insurance stays in the prestige tree.
 
-**Hot ingot.** Mean wait is `600 / (1 + 0.12×Lucky Hour + 0.15 if Ingot Bell)` seconds. The actual gap is that mean times a random value from 0.70 to 1.30, so about once every 10 minutes before upgrades. The ingot stays clickable for `12 × 1.5` seconds if the bell is owned, else 12. A click rolls frenzy 40% (×7 Flux for 26s), lucky 30% (900 seconds of current Flux/s, paid once), hands 20% (heat filled and bursts ×8 for 18s), or surge 10% (each automated line gains a 4, or an 8 one time in four). Missing it while you are here, or while away, counts as a miss. Banked Ingots pays 25% of a lucky payout for a miss that happens on the offline clock.
+**Hot ingot.** Mean wait is `300 / (1 + 0.10×Lucky Hour + 0.15 if Ingot Bell)` seconds, with Lucky Hour capped at 50%. The actual gap is that mean times a random value from 0.70 to 1.30, so about once every 5 minutes before upgrades. The ingot falls from a random lane for 13 seconds, or 19.5 with the bell. Click it to claim. If it leaves the screen unclicked, it pays nothing.
+
+A click rolls one outcome:
+
+| Outcome | Chance | Effect |
+| --- | --- | --- |
+| Frenzy | 30% | ×7 Flux for 77 seconds |
+| Lucky | 24% | 1,200 seconds of current Flux/s |
+| Hot Hands | 14% | Heat fills, bursts ×8 for 33 seconds |
+| Line Surge | 12% | Each automated line gains a 4, or an 8 one time in three |
+| Click Storm | 8% | Hand Kiln bursts ×15 for 15 seconds |
+| Rich Vein | 6% | 8% of Flux on hand, at least 90 seconds of income and at most 20 minutes |
+| Twin Fall | 4% | Another ingot follows in 12 to 20 seconds |
+| Foundry Roar | 2% | Frenzy ×7 for 30 seconds, full heat, and 600 seconds of income |
+
+Banked Ingots pays a partial rolled outcome when an ingot falls away unclicked, including while away: `20% + 10% × (level − 1)`, capped at 70%.
 
 **Offline.** A gap under 20 seconds runs at full speed. A longer gap is capped at `(20 + 15×Deep Vault)` minutes of wall time, then multiplied by offline speed `min(0.90, 0.10 + 0.04×Idle Embers)` before the boards are simulated. Early on, an hour away is about six minutes of work, and only if it fits in the 20-minute cap (so two minutes of work). The welcome-back popup shows after 30 seconds away when the mint was more than 1 Flux.
 
