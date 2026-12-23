@@ -164,6 +164,7 @@
     const focused = boards.some(function (b) { return b.id === raw.focused; }) ? raw.focused : boards[0].id;
     return {
       version: 3,
+      admin: !!raw.admin,
       keystones: Math.max(0, num(raw.keystones, num(raw.lumps, 0))),
       keystoneUps: (function () {
         const out = {};

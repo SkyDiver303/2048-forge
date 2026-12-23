@@ -1169,7 +1169,7 @@
       host.appendChild(h('p', '', 'Swap: click the button, then two tiles. Their places exchange. Click the same tile again to clear the first pick. Click the button again, or press Esc, to cancel. Cancelling does not spend a charge. While a tool is waiting for a tile, that board does not auto-slide or auto-spawn, and arrow keys do not move it.'));
       host.appendChild(h('p', '', 'Erase: click the button, then a tile or one of the value chips. Every tile of that value leaves the board. If that empties the board, one 2 is placed so the line can start again. Cancelling spends nothing.'));
       host.appendChild(h('h3', '', 'Admin'));
-      host.appendChild(h('p', '', 'Settings has an Admin button for testing. It grants a large pile of Flux, 500 Aether, and 100 ' + B().KEYSTONE_NAME + ', and marks the save. It does not change the rules.'));
+      host.appendChild(h('p', '', 'Settings has an Admin button for testing. Each press grants 1e18 Flux, 5,000 Aether, and 2,000 ' + B().KEYSTONE_NAME + ', and marks the save. After that, Settings also shows Grant again and Unlock all boards. Admin does not change the rules. Aether from Admin is spendable and is not added to the claimed total, so a prestige can still become ready.'));
       host.appendChild(h('h3', '', 'Saves'));
       host.appendChild(h('p', '', 'The save key is forge2048-save-v3. A readable older forge save is migrated. A save that cannot be read is kept as a backup, and the previous good save is loaded when one exists. Settings can show that backup. A second open tab is warned and stops writing, so it does not replace the first tab’s save. ' + B().KEYSTONE_NAME + ', ' + B().KEYSTONE_NAME + ' purchases, Aether, and tool cooldowns are part of that save. Baked board income is not: it ends at prestige.'));
       function section(title, rows) {
@@ -1305,7 +1305,7 @@
     });
     const admin = h('button', '', 'Admin');
     admin.type = 'button';
-    admin.addEventListener('click', function () { api.admin(); closeModal(); });
+    admin.addEventListener('click', function () { api.admin(); closeModal(); showSettings(); });
     const wipe = h('button', 'danger', 'Hard reset');
     wipe.type = 'button';
     wipe.addEventListener('click', confirmReset);
@@ -1313,6 +1313,19 @@
     done.type = 'button';
     done.addEventListener('click', closeModal);
     [save, load, admin, wipe, done].forEach(function (b) { actions.appendChild(b); });
+    if (s.admin) {
+      wrap.appendChild(h('p', '', 'Admin controls'));
+      const tools = h('div', 'actions');
+      const again = h('button', '', 'Grant again');
+      again.type = 'button';
+      again.addEventListener('click', function () { api.admin(); closeModal(); showSettings(); });
+      const unlock = h('button', '', 'Unlock all boards');
+      unlock.type = 'button';
+      unlock.addEventListener('click', function () { api.adminUnlockAll(); closeModal(); showSettings(); });
+      tools.appendChild(again);
+      tools.appendChild(unlock);
+      wrap.appendChild(tools);
+    }
     wrap.appendChild(actions);
     openModal(wrap);
   }
