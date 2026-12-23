@@ -133,7 +133,7 @@
 
   function boardCostScale(index) {
     if (index <= 0) return 1;
-    return Math.pow(1.55, index - 1);
+    return Math.pow(1.75, index - 1);
   }
 
   function boardProdScale(index) {
@@ -143,7 +143,7 @@
 
   function unlockCost(index, charter) {
     if (index <= 0 || index >= BOARD_CAP) return null;
-    const base = Math.round(2500000 * Math.pow(2.25, index - 1));
+    const base = Math.round(2200000 * Math.pow(2.25, index - 1));
     const cut = Math.min(0.3, 0.05 * (charter || 0));
     return Math.max(1, Math.round(base * (1 - cut)));
   }
