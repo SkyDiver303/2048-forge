@@ -287,6 +287,38 @@
     assertEqual(loaded.boards[0].baked || 0, 0, 'baked income is not in the new run');
   })();
 
+  (function keepAGlobalPersistsAndSurvivesPrestige() {
+    const state = fresh(9);
+    state.totalFlux = B.AETHER_DIV * 8;
+    state.aetherUpgrades.keep = 2;
+    state.global.conduit = 4;
+    state.global.ledger = 1;
+    state.global.gears = 3;
+    state.keystoneUps = { lumpOven: 1 };
+    assertEqual(E.setKeepKeys(state, ['conduit', 'ledger', 'gears']).join(','), 'conduit,ledger', 'keep is capped at its level');
+    assertEqual(E.setKeepKeys(state, ['conduit', 'lumpOven', 'ledger']).join(','), 'conduit,ledger', 'keystone upgrades are not keepable globals');
+    const paid = E.prestige(state, mulberry32(9));
+    assert(paid && paid.total === 2, 'prestige pays');
+    assertEqual(state.global.conduit, 4, 'kept conduit stays');
+    assertEqual(state.global.ledger, 1, 'kept ledger stays');
+    assertEqual(state.global.gears, 0, 'unpicked gears reset');
+    assertEqual(state.keystoneUps.lumpOven, 1, 'keystone kiln stays without being kept');
+    assertEqual(state.keepKeys.join(','), 'conduit,ledger', 'the pick survives prestige');
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save the keep pick');
+    const loaded = S.load(mem);
+    assertEqual(loaded.keepKeys.join(','), 'conduit,ledger', 'keep pick reloads');
+    const bare = JSON.parse(mem.getItem(S.KEY));
+    delete bare.keepKeys;
+    mem.setItem(S.KEY, JSON.stringify(bare));
+    const migrated = S.load(mem);
+    assertEqual((migrated.keepKeys || []).length, 0, 'old saves without keepKeys still load');
+    assertEqual(E.keystonesUnlocked(fresh(1)), false, 'fresh game has not unlocked keystones');
+    state.keystones = 0;
+    state.stats.keystonesEarned = 2;
+    assertEqual(E.keystonesUnlocked(state), true, 'spent keystones still count as unlocked');
+  })();
+
   (function boardTools() {
     const HOUR = 3600000;
     const t0 = 1700000000000;

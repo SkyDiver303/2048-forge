@@ -48,16 +48,19 @@
 
     const bar = h('header', 'topbar');
     bar.innerHTML =
-      '<div class="logo"><div class="mark" aria-hidden="true">2048</div><div><h1>2048 Forge</h1><p>Hand kiln and lines</p></div></div>' +
-      '<div class="flux-block"><div class="flux" id="flux">0</div><div class="flux-caption" id="flux-cap">Flux</div>' +
+      '<div class="logo"><div class="mark" aria-hidden="true">2048</div></div>' +
+      '<div class="flux-block"><div class="flux" id="flux" aria-label="Flux">0</div>' +
       '<button class="rate" id="rate" type="button" data-tip="rate">+0/s</button></div>' +
       '<div class="top-actions">' +
-      '<span class="meter" id="meter" hidden><i id="meter-bar"></i></span>' +
-      '<button class="aether-pill" id="aether-btn" type="button"></button>' +
-      '<button class="bar-btn primary" id="prestige-btn" type="button">Prestige</button>' +
+      '<div class="prestige-slot">' +
+      '<span class="meter" id="meter" data-tip="prestige-meter" aria-label="Prestige progress"><i id="meter-bar"></i></span>' +
+      '<span class="keystone-chip" id="keystone-chip" data-tip="keystones" hidden></span>' +
+      '<button class="bar-btn primary prestige-mini" id="prestige-btn" type="button" hidden>Prestige</button>' +
+      '</div>' +
       '<button class="bar-btn" id="stats-btn" type="button">Stats</button>' +
       '<button class="bar-btn" id="achieve-btn" type="button">Achievements</button>' +
       '<button class="bar-btn" id="wiki-btn" type="button">Wiki</button>' +
+      '<span class="chronicle-room" aria-hidden="true"></span>' +
       '<button class="bar-btn" id="theme-btn" type="button">Themes</button>' +
       '<button class="bar-btn" id="settings-btn" type="button" aria-label="Settings">Set</button>' +
       '</div>';
@@ -92,17 +95,16 @@
     ingot.hidden = true;
     app.appendChild(ingot);
 
-    bar.querySelector('#flux-cap').prepend(iconEl('flux'));
     els = {
       app: app, flux: bar.querySelector('#flux'), rate: bar.querySelector('#rate'),
-      aether: bar.querySelector('#aether-btn'), prestigeBtn: bar.querySelector('#prestige-btn'),
+      keystones: bar.querySelector('#keystone-chip'), prestigeBtn: bar.querySelector('#prestige-btn'),
+      meter: bar.querySelector('#meter'), meterBar: bar.querySelector('#meter-bar'),
       boards: forge.querySelector('#boards'), side: forge.querySelector('#side'),
       forge: forge, prestige: prestige, stats: stats, tip: tip,
       modalBack: modalBack, modal: modalBack.querySelector('.modal'),
       toasts: toasts, ingot: ingot
     };
 
-    bar.querySelector('#aether-btn').addEventListener('click', showPrestige);
     els.prestigeBtn.addEventListener('click', showPrestige);
     bar.querySelector('#stats-btn').addEventListener('click', showStats);
     bar.querySelector('#achieve-btn').addEventListener('click', showAchievements);
@@ -136,10 +138,13 @@
   }
 
   function showPrestige() {
+    if (page !== 'prestige' && !E().canPrestige(state())) return;
     page = 'prestige';
     els.forge.hidden = true;
     els.stats.hidden = true;
     els.prestige.hidden = false;
+    const extra = document.getElementById('extra-page');
+    if (extra) extra.hidden = true;
     paintPrestigePage();
   }
 
@@ -694,6 +699,54 @@
     });
   }
 
+  function prestigeCap(up) {
+    if (up.max != null) return up.max;
+    return up.once ? 1 : null;
+  }
+
+  function paintKeepPicker(rootEl, s) {
+    const keepN = s.aetherUpgrades.keep || 0;
+    rootEl.appendChild(h('h3', '', 'Keep a Global'));
+    if (keepN <= 0) {
+      rootEl.appendChild(h('p', '', 'Buy Keep a Global to carry owned globals through prestige. The choice stays until you change it.'));
+      return;
+    }
+    const owned = E().ownedKeepGlobals(s);
+    rootEl.appendChild(h('p', '', 'Pick up to ' + keepN + ' global upgrade' + (keepN === 1 ? '' : 's') + ' owned this run. The selection persists until you change it, including across prestige.'));
+    if (!owned.length) {
+      rootEl.appendChild(h('p', '', 'No global upgrades are owned this run yet.'));
+      return;
+    }
+    const wrap = h('div', 'keep-picks');
+    const current = E().sanitizeKeepKeys(s.keepKeys, keepN);
+    for (let slot = 0; slot < keepN; slot++) {
+      const lab = h('label', 'keep-pick');
+      lab.appendChild(h('span', '', 'Keep ' + (slot + 1)));
+      const sel = h('select');
+      sel.dataset.slot = String(slot);
+      const none = h('option', '', 'None');
+      none.value = '';
+      sel.appendChild(none);
+      owned.forEach(function (up) {
+        const opt = h('option', '', up.name + ((s.global[up.key] || 0) > 1 ? ' ' + s.global[up.key] : ''));
+        opt.value = up.key;
+        sel.appendChild(opt);
+      });
+      sel.value = current[slot] || '';
+      sel.addEventListener('change', function () {
+        const next = [];
+        wrap.querySelectorAll('select').forEach(function (box) {
+          if (box.value) next.push(box.value);
+        });
+        api.setKeepKeys(next);
+        paintPrestigePage();
+      });
+      lab.appendChild(sel);
+      wrap.appendChild(lab);
+    }
+    rootEl.appendChild(wrap);
+  }
+
   function paintPrestigePage() {
     const s = state();
     const info = E().aetherBreakdown(s);
@@ -706,11 +759,25 @@
     back.addEventListener('click', showForge);
     head.appendChild(back);
     rootEl.appendChild(head);
+    const purse = h('div', 'prestige-purse');
+    const aetherBit = h('span', 'curr');
+    aetherBit.appendChild(iconEl('aether'));
+    aetherBit.appendChild(document.createTextNode(' ' + money(s.aether) + ' Aether'));
+    purse.appendChild(aetherBit);
+    purse.appendChild(h('span', '', 'Prestige ' + (s.prestiges || 0)));
+    if (E().keystonesUnlocked(s)) {
+      const ks = h('span', 'curr');
+      ks.appendChild(iconEl('lump'));
+      ks.appendChild(document.createTextNode(' ' + (s.keystones || 0)));
+      ks.dataset.tip = 'keystones';
+      purse.appendChild(ks);
+    }
+    rootEl.appendChild(purse);
     rootEl.appendChild(h('p', '', 'Aether = floor((lifetime Flux / ' + F().formatNumber(B().AETHER_DIV) + ') ^ 1/3) minus Aether already claimed. Lifetime Flux is ' + money(s.totalFlux) + '.'));
     const gain = h('div', 'offline-num', info.total > 0 ? '+' + info.total + ' Aether' : '0 Aether ready');
     rootEl.appendChild(gain);
     rootEl.appendChild(h('p', '', info.total > 0
-      ? 'Prestiging resets Flux, every line, and this run’s upgrades. Aether upgrades, themes, and lifetime Flux stay.'
+      ? 'Prestiging resets Flux, every line, and this run’s upgrades. Aether upgrades, themes, Keystones, and lifetime Flux stay.'
       : 'Next Aether at ' + money(info.nextAt) + ' lifetime Flux.'));
     const go = h('button', 'primary', info.total > 0 ? 'Prestige for ' + info.total : 'Not enough lifetime Flux');
     go.type = 'button';
@@ -720,15 +787,16 @@
       if (paid) { toast('+' + paid.total + ' Aether'); paintPrestigePage(); }
     });
     rootEl.appendChild(go);
+    paintKeepPicker(rootEl, s);
     rootEl.appendChild(h('h3', '', 'Permanent upgrades'));
     const grid = h('div', 'grid-ups');
     B().AETHER_UPS.forEach(function (up) {
       const level = s.aetherUpgrades[up.key] || 0;
       const price = B().aetherCost(up.key, level);
+      const cap = prestigeCap(up);
       const btn = h('button', 'wide');
       btn.type = 'button';
-      btn.dataset.tip = 'a:' + up.key;
-      btn.appendChild(h('strong', '', up.name + (up.once ? '' : ' Lv ' + level)));
+      btn.appendChild(h('strong', '', up.name + ' ' + level + (cap != null ? '/' + cap : '')));
       btn.appendChild(h('span', '', up.blurb));
       const cost = h('span', '', price == null ? 'Owned' : price + ' Aether');
       btn.appendChild(cost);
@@ -850,22 +918,25 @@
     const info = E().aetherBreakdown(s);
     els.flux.textContent = money(s.flux);
     els.rate.textContent = '+' + money(E().totalIncome(s)) + '/s';
-    els.aether.replaceChildren(
-      iconEl('lump'), document.createTextNode(' ' + (s.keystones || 0) + ' ' + B().KEYSTONE_NAME + '   '),
-      iconEl('aether'), document.createTextNode(' ' + money(s.aether))
-    );
-    const meter = document.getElementById('meter');
-    if (meter) {
-      if (s.aetherUpgrades.meter) {
-        meter.hidden = false;
-        const info = E().aetherBreakdown(s);
-        const prev = B().fluxForAether(s.totalAether || 0);
-        const span = Math.max(1, info.nextAt - prev);
-        const pct = Math.max(0, Math.min(100, ((s.totalFlux - prev) / span) * 100));
-        document.getElementById('meter-bar').style.width = pct + '%';
-      } else meter.hidden = true;
+    const prev = B().fluxForAether(s.totalAether || 0);
+    const span = Math.max(1, info.nextAt - prev);
+    const pct = Math.max(0, Math.min(100, ((s.totalFlux - prev) / span) * 100));
+    els.meter.hidden = false;
+    els.meterBar.style.width = pct + '%';
+    if (E().keystonesUnlocked(s)) {
+      const count = String(s.keystones || 0);
+      els.keystones.hidden = false;
+      if (els.keystones.dataset.count !== count) {
+        els.keystones.dataset.count = count;
+        els.keystones.replaceChildren(iconEl('lump'), document.createTextNode(count));
+      }
+    } else {
+      els.keystones.hidden = true;
+      els.keystones.dataset.count = '';
+      els.keystones.replaceChildren();
     }
-    els.prestigeBtn.textContent = info.total > 0 ? 'Prestige +' + info.total : 'Prestige';
+    els.prestigeBtn.hidden = info.total <= 0;
+    els.prestigeBtn.textContent = 'Prestige';
     document.body.dataset.theme = s.settings.theme || 'classic';
     document.body.classList.toggle('reduce-motion', reduced());
     document.body.classList.toggle('snap', !!s.perfLow);
@@ -981,13 +1052,21 @@
       row('Cost', price == null ? 'Owned' : money(price));
       return node;
     }
-    if (key.indexOf('a:') === 0) {
-      const id = key.slice(2);
-      const def = B().AETHER_UPS.filter(function (u) { return u.key === id; })[0];
-      node.appendChild(h('h3', '', def.name));
-      node.appendChild(h('p', '', def.blurb));
-      const price = B().aetherCost(id, s.aetherUpgrades[id] || 0);
-      row('Cost', price == null ? 'Owned' : price + ' Aether');
+    if (key === 'keystones') {
+      node.appendChild(h('h3', '', B().KEYSTONE_NAME));
+      node.appendChild(h('p', '', 'Persistent currency from filling a board. Not reset on prestige. Things bought with it stay.'));
+      row('Held', String(s.keystones || 0));
+      row('Earned', String((s.stats && s.stats.keystonesEarned) || 0));
+      row('Keystone Kiln', String((s.keystoneUps && s.keystoneUps.lumpOven) || 0) + '/10');
+      return node;
+    }
+    if (key === 'prestige-meter') {
+      const info = E().aetherBreakdown(s);
+      node.appendChild(h('h3', '', 'Prestige progress'));
+      node.appendChild(h('p', '', 'Lifetime Flux toward the next Aether. The prestige page opens only after you press Prestige.'));
+      row('Lifetime Flux', money(s.totalFlux));
+      row('Next Aether at', money(info.nextAt));
+      row('Ready', info.total > 0 ? '+' + info.total : '0');
       return node;
     }
     if (key === 'rate') {
@@ -1079,10 +1158,12 @@
       });
       host.appendChild(h('h3', '', 'Flux'));
       host.appendChild(h('p', '', 'Each second, a board earns (sum of tile faces, goldens multiplied, plus highest face × its exponent × a coefficient) times its multipliers, plus any baked income. Total Flux adds the Hand Kiln, every line, and the tithe once. See the Stats page for the live split.'));
+      host.appendChild(h('h3', '', 'Header'));
+      host.appendChild(h('p', '', 'The left of the header is the 2048 mark. The center is the Flux number and the income rate. The prestige area is a progress bar toward the next Aether, plus a small Prestige button that appears only when a prestige is ready. Keystones appear beside that bar as an icon and a count after the currency is unlocked. Hover the Keystone count for held, earned, and Keystone Kiln. Aether, prestige count, and Keystone details live on the prestige page.'));
       host.appendChild(h('h3', '', 'Aether'));
-      host.appendChild(h('p', '', 'floor((lifetime Flux / ' + F().formatNumber(B().AETHER_DIV) + ') to the power 1/3) minus Aether already claimed. Lifetime Flux is never reset.'));
+      host.appendChild(h('p', '', 'floor((lifetime Flux / ' + F().formatNumber(B().AETHER_DIV) + ') to the power 1/3) minus Aether already claimed. Lifetime Flux is never reset. The prestige page opens only after you press the Prestige button. There is no other route into that page during normal play. After you claim, you can buy upgrades, then return to the forge. Keystones, Keystone Kiln, Aether, and Aether upgrades stay. Keep a Global lets you pick which owned globals survive the reset, up to its level, and that pick stays until you change it.'));
       host.appendChild(h('h3', '', 'Full board'));
-      host.appendChild(h('p', '', 'When a board has no empty cell, and it was not already full, you gain ' + B().KEYSTONE_NAME + ' (1, plus 1 more per 2048-sized exponent) and the sum of the faces is added to that board’s income until you prestige. Filling again within 90 seconds does not pay twice.'));
+      host.appendChild(h('p', '', 'When a board has no empty cell, and it was not already full, you gain ' + B().KEYSTONE_NAME + ' (1, plus 1 more per 2048-sized exponent) and the sum of the faces is added to that board’s income until you prestige. Filling again within 90 seconds does not pay twice. The header hides the ' + B().KEYSTONE_NAME + ' count until the first one is earned.'));
       host.appendChild(h('h3', '', 'Jam'));
       host.appendChild(h('p', '', 'If no slide is legal, every tile of the highest value is removed, then 25% of what remains is removed at random. Crown Works removes another 10%. Jam Insurance, a prestige upgrade, refunds 10% at the first level and rises by 5% each level up to 80%.'));
       host.appendChild(h('h3', '', 'Hot ingot'));

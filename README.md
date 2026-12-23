@@ -22,9 +22,21 @@ npm run build
 
 Deploy the repo root (`index.html`, `css/`, `js/`) to GitHub Pages, Netlify, or Vercel. No build step and no environment variables. To ship one file, publish `dist` or upload `standalone/2048-tycoon.html`.
 
-Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. The Prestige button opens the Aether page. Stats is the ledger. Set is save, export, and import.
+Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. The Prestige button appears only when a prestige is ready, and that button is the only way into the prestige page. Stats is the ledger. Set is save, export, and import.
 
-Saves use `forge2048-save-v3` (export prefix `FORGE3:`). A readable v2 save is migrated. A GRIDFORGE v1 save cannot be migrated: the raw string is kept under `forge2048-save-corrupt` and a new game starts. An unreadable current save is copied to that backup and, if a previous good save exists (`forge2048-save-v3-prev`), that one is loaded. Settings can show the backup text. A second open tab is warned and stops writing so it does not clobber the first.
+## Header
+
+The left of the header is the 2048 mark alone. The center is the Flux number and the income rate. The prestige area is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button sits beside the bar. The bar fill is
+
+```
+prev   = Flux needed for the Aether already claimed
+next   = Flux needed for the next Aether
+fill   = clamp((lifetime Flux − prev) / (next − prev), 0, 1)
+```
+
+Keystones show beside the bar as an icon and a count, with no text label, and only after the currency is unlocked (the first Keystone earned, held, or bought against). Hovering the count shows held, earned, and Keystone Kiln. Aether and the prestige count are not in the header; they are on the prestige page. Stats, Achievements, Wiki, Themes, and Settings stay on the right.
+
+Saves use `forge2048-save-v3` (export prefix `FORGE3:`). The Keep a Global pick is stored as `keepKeys`. An older v3 save without that field loads with an empty pick. A readable v2 save is migrated. A GRIDFORGE v1 save cannot be migrated: the raw string is kept under `forge2048-save-corrupt` and a new game starts. An unreadable current save is copied to that backup and, if a previous good save exists (`forge2048-save-v3-prev`), that one is loaded. Settings can show the backup text. A second open tab is warned and stops writing so it does not clobber the first.
 
 ## Flux
 
@@ -83,7 +95,11 @@ gain   = max(0, earned − aether already claimed)
 
 Lifetime Flux is never reset. Claiming adds `gain` to Aether on hand and to the claimed total, so the same lifetime does not pay twice. Prestige clears Flux on hand, run upgrades, buffs, and every board (including baked income), then relights the Hand Kiln. Aether, Aether upgrades, themes, lifetime Flux, Keystones, and anything bought with Keystones stay. Starter Crumbs adds `10^(3+level)` Flux after the reset (level 1 is 10,000).
 
-**Keystones.** The display name is the constant `KEYSTONE_NAME` in `js/balance.js` (currently `Keystones`). When a board first becomes full, and at least 90 seconds have passed since its last fill, the player gains `1 + floor(highestExp / 11)` Keystones and that board’s face sum, times `(1 + 0.08 × Keystone Kiln)`, is added to `board.baked`. Keystones and Keystone Kiln levels are stored next to Aether and are not cleared by prestige. `board.baked` is on the board, so it dies when prestige rebuilds the boards. The next run can earn a new baked bonus; the old one does not carry.
+The prestige page lists each upgrade as `level/max`, the same shape as local upgrades. Hover tips on that page are gone; the row already shows the name, the count, the blurb, and the Aether price. Keep a Global has max 3. On the prestige page the player picks that many globals owned this run. The pick is saved, survives prestige, and stays until the player changes it. Only those picked globals keep their levels. Keystone Kiln is not a run global, so it is not in that list and does not need to be kept.
+
+Players enter the prestige page only by pressing Prestige when a claim is ready. After the claim they can spend Aether, then return to the forge. The page cannot be opened from the header during normal play by any other control.
+
+**Keystones.** The display name is the constant `KEYSTONE_NAME` in `js/balance.js` (currently `Keystones`). When a board first becomes full, and at least 90 seconds have passed since its last fill, the player gains `1 + floor(highestExp / 11)` Keystones and that board’s face sum, times `(1 + 0.08 × Keystone Kiln)`, is added to `board.baked`. Keystones and Keystone Kiln levels are stored next to Aether and are not cleared by prestige. The header count stays hidden until that currency is unlocked. `board.baked` is on the board, so it dies when prestige rebuilds the boards. The next run can earn a new baked bonus; the old one does not carry.
 
 **Board unlock.** Boards open in order, up to 15, from the global upgrade list. The next board costs
 

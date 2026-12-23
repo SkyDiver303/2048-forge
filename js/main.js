@@ -155,6 +155,11 @@
       UI.refresh();
       return info;
     },
+    setKeepKeys: function (keys) {
+      E.setKeepKeys(state, keys);
+      persist();
+      UI.refresh();
+    },
     clickGolden: function () {
       const result = E.clickGolden(state, rng);
       if (!result) return;
@@ -182,6 +187,7 @@
       state.aether += 500;
       state.totalAether += 500;
       state.keystones = (state.keystones || 0) + 100;
+      state.stats.keystonesEarned = (state.stats.keystonesEarned || 0) + 100;
       UI.toast('Admin tools on. Flux, Aether, and ' + GF.balance.KEYSTONE_NAME + ' granted.');
       UI.refresh();
     },

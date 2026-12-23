@@ -941,6 +941,62 @@
 
   function canPrestige(state) { return aetherBreakdown(state).total > 0; }
 
+  function keystonesUnlocked(state) {
+    if ((state.keystones || 0) > 0) return true;
+    if (state.stats && (state.stats.keystonesEarned || 0) > 0) return true;
+    const ups = state.keystoneUps || {};
+    const keys = Object.keys(ups);
+    for (let i = 0; i < keys.length; i++) if (ups[keys[i]] > 0) return true;
+    return false;
+  }
+
+  function keepableGlobal(key) {
+    const list = (GF.registry && GF.registry.global) || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].key === key) return list[i].pay !== 'keystones';
+    }
+    return false;
+  }
+
+  function ownedKeepGlobals(state) {
+    const out = [];
+    const list = (GF.registry && GF.registry.global) || [];
+    const global = state.global || {};
+    for (let i = 0; i < list.length; i++) {
+      const up = list[i];
+      if (up.pay === 'keystones') continue;
+      if ((global[up.key] || 0) > 0) out.push(up);
+    }
+    return out;
+  }
+
+  function sanitizeKeepKeys(keys, max) {
+    const cap = Math.max(0, Math.min(3, max == null ? 3 : max));
+    const seen = {};
+    const out = [];
+    const src = Array.isArray(keys) ? keys : [];
+    for (let i = 0; i < src.length && out.length < cap; i++) {
+      const key = src[i];
+      if (typeof key !== 'string' || !keepableGlobal(key) || seen[key]) continue;
+      seen[key] = 1;
+      out.push(key);
+    }
+    return out;
+  }
+
+  function setKeepKeys(state, keys) {
+    const keepN = (state.aetherUpgrades && state.aetherUpgrades.keep) || 0;
+    const owned = {};
+    ownedKeepGlobals(state).forEach(function (up) { owned[up.key] = 1; });
+    const cleaned = [];
+    const src = sanitizeKeepKeys(keys, keepN);
+    for (let i = 0; i < src.length; i++) {
+      if (owned[src[i]]) cleaned.push(src[i]);
+    }
+    state.keepKeys = cleaned;
+    return state.keepKeys;
+  }
+
   function prestige(state, rng) {
     const info = aetherBreakdown(state);
     if (info.total <= 0) return null;
@@ -952,13 +1008,13 @@
     state.flux = B().crumbsFlux(state.aetherUpgrades.crumbs || 0);
     state.runFlux = 0;
     const keepN = state.aetherUpgrades.keep || 0;
-    const kept = (state.keepKeys || []).slice(0, keepN);
-    const oldGlobal = state.global;
+    const kept = sanitizeKeepKeys(state.keepKeys, keepN);
+    const oldGlobal = state.global || {};
     state.global = emptyGlobal();
     for (let i = 0; i < kept.length; i++) {
       if (oldGlobal[kept[i]]) state.global[kept[i]] = oldGlobal[kept[i]];
     }
-    state.keepKeys = [];
+    state.keepKeys = sanitizeKeepKeys(state.keepKeys, 3);
     state.toolPick = null;
     state.buffs = [];
     state.goldenWindow = 0;
@@ -1280,6 +1336,10 @@
     aetherBreakdown: aetherBreakdown,
     canPrestige: canPrestige,
     prestige: prestige,
+    keystonesUnlocked: keystonesUnlocked,
+    ownedKeepGlobals: ownedKeepGlobals,
+    sanitizeKeepKeys: sanitizeKeepKeys,
+    setKeepKeys: setKeepKeys,
     buyUpgrade: buyUpgrade,
     buyMax: buyMax,
     buyLevels: buyLevels,

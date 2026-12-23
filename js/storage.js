@@ -224,7 +224,10 @@
         upgradesBought: Math.max(0, num(statsIn.upgradesBought, 0))
       },
       nextBoardId: Math.max(nextId, Math.floor(num(raw.nextBoardId, nextId))),
-      runHighest: Math.max(runHighest, Math.floor(num(raw.runHighest, runHighest)))
+      runHighest: Math.max(runHighest, Math.floor(num(raw.runHighest, runHighest))),
+      keepKeys: (GF.engine && GF.engine.sanitizeKeepKeys)
+        ? GF.engine.sanitizeKeepKeys(raw.keepKeys, 3)
+        : []
     };
   }
 
