@@ -199,12 +199,15 @@
         tileImages: images
       },
       goldenAcc: Math.max(0, num(raw.goldenAcc, 0)),
-      goldenGap: Math.max(30, num(raw.goldenGap, 600)),
+      goldenGap: Math.max(12, num(raw.goldenGap, 300)),
       goldenWindow: Math.max(0, num(raw.goldenWindow, 0)),
       goldenLive: !!raw.goldenLive && num(raw.goldenWindow, 0) > 0,
+      goldenFall: Math.max(1, num(raw.goldenFall, 13)),
+      goldenX: Math.max(0.04, Math.min(0.96, num(raw.goldenX, 0.5))),
+      goldenChain: !!raw.goldenChain,
       buffs: Array.isArray(raw.buffs) ? raw.buffs.filter(function (b) {
-        return b && (b.type === 'frenzy' || b.type === 'hands') && isFinite(b.until);
-      }).slice(0, 4) : [],
+        return b && (b.type === 'frenzy' || b.type === 'hands' || b.type === 'click') && isFinite(b.until);
+      }).slice(0, 6) : [],
       cooldowns: {
         undo: Math.max(0, num(raw.cooldowns && raw.cooldowns.undo, 0)),
         swap: Math.max(0, num(raw.cooldowns && raw.cooldowns.swap, 0)),

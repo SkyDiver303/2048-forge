@@ -74,7 +74,8 @@
     buy: ['kkkkkkkk', 'kwwwwwwk', 'kwyyyywk', 'kwwwwwwk', 'kkkkkkkk', '..k..k..', '..k..k..', '.kkkkkk.'],
     achieve: ['...yy...', '..yyyy..', '.yykkyy.', 'yyyyyyyy', '.yykkyy.', '..yyyy..', '...yy...', '..kkkk..'],
     jam: ['kkkkkkkk', 'krrrrrrk', 'kr.rr.rk', 'krrrrrrk', 'kr.rr.rk', 'krrrrrrk', 'kkkkkkkk', '........'],
-    wiki: ['kkkkkkkk', 'kwwwwwwk', 'kwkkkwwk', 'kwwwwwwk', 'kwkkkwwk', 'kwwwwwwk', 'kwkkkwwk', 'kkkkkkkk']
+    wiki: ['kkkkkkkk', 'kwwwwwwk', 'kwkkkwwk', 'kwwwwwwk', 'kwkkkwwk', 'kwwwwwwk', 'kwkkkwwk', 'kkkkkkkk'],
+    ingot: ['........', '..yyyy..', '.yooooy.', 'yooyyooy', 'yooyyooy', '.yooooy.', '..yyyy..', '........']
   };
 
   function svg(id) {
