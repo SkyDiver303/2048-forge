@@ -1392,6 +1392,84 @@
     });
   }
 
+  function playPrestigeCinematic(snap, cold) {
+    const old = document.getElementById('prestige-cine');
+    if (old) old.remove();
+    const cine = h('div', 'cine');
+    cine.id = 'prestige-cine';
+    cine.dataset.phase = 'upgrades';
+    const skip = h('button', 'primary cine-skip', 'Skip');
+    skip.type = 'button';
+    const stage = h('div', 'cine-stage');
+    const title = h('p', 'cine-title', 'The forge is going cold.');
+    stage.appendChild(title);
+    const ups = h('div', 'cine-ups');
+    (snap.upgrades || []).slice(0, 12).forEach(function (name) {
+      ups.appendChild(h('span', 'cine-up', name));
+    });
+    if (!ups.childElementCount) ups.appendChild(h('span', 'cine-up', 'This run’s upgrades'));
+    stage.appendChild(ups);
+    const boards = h('div', 'cine-boards');
+    (snap.boards || ['Hand Kiln']).forEach(function (name) {
+      boards.appendChild(h('div', 'cine-board', name));
+    });
+    stage.appendChild(boards);
+    const ash = h('div', 'cine-ash', 'Ash');
+    stage.appendChild(ash);
+    const kiln = h('div', 'cine-kiln', 'Hand Kiln');
+    stage.appendChild(kiln);
+    const coldLine = h('p', 'cine-cold', 'The forge has gone cold ' + cold + ' times.');
+    stage.appendChild(coldLine);
+    cine.appendChild(stage);
+    cine.appendChild(skip);
+    document.body.appendChild(cine);
+
+    const short = reduced() || !!(state() && state().perfLow);
+    const timers = [];
+    function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+    function finish() {
+      timers.forEach(function (id) { clearTimeout(id); });
+      cine.remove();
+    }
+    skip.addEventListener('click', finish);
+
+    const upNodes = ups.querySelectorAll('.cine-up');
+    const boardNodes = boards.querySelectorAll('.cine-board');
+    if (short) {
+      cine.dataset.phase = 'ash';
+      upNodes.forEach(function (node) { node.classList.add('crossed'); });
+      boardNodes.forEach(function (node) { node.classList.add('crumble'); });
+      later(700, function () { cine.dataset.phase = 'kiln'; });
+      later(1400, finish);
+      return;
+    }
+    upNodes.forEach(function (node, i) {
+      later(280 * (i + 1), function () { node.classList.add('crossed'); });
+    });
+    const afterUps = 280 * (upNodes.length + 1);
+    later(afterUps, function () { cine.dataset.phase = 'boards'; });
+    boardNodes.forEach(function (node, i) {
+      later(afterUps + 420 * (i + 1), function () {
+        node.classList.add('dark');
+        later(180, function () { node.classList.add('crumble'); });
+      });
+    });
+    const boomAt = afterUps + 420 * (boardNodes.length + 1);
+    later(boomAt, function () {
+      cine.dataset.phase = 'boom';
+      title.textContent = 'The forge bursts.';
+    });
+    later(boomAt + 900, function () {
+      cine.dataset.phase = 'ash';
+      title.textContent = 'Everything turns to ash.';
+    });
+    later(boomAt + 1800, function () {
+      cine.dataset.phase = 'kiln';
+      title.textContent = 'The Hand Kiln is still here.';
+    });
+    later(boomAt + 2800, finish);
+  }
+
   function playEnding(replay) {
     if (!replay && GF.lore) GF.lore.note(state(), 'ending');
     if (replay && GF.lore && !state().lore.endingSeen) GF.lore.note(state(), 'ending');
@@ -1655,7 +1733,7 @@
   GF.ui = {
     mount: mount, rebuildBoards: rebuildBoards, refresh: refresh, play: play, syncTiles: syncTiles,
     flush: flush, nudge: nudge, frame: frame, toast: toast, showIntro: showIntro, showOffline: showOffline,
-    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showChronicle: showChronicle, showGuild: showGuild, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot,
+    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showChronicle: showChronicle, showGuild: showGuild, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot, playPrestigeCinematic: playPrestigeCinematic,
     applySettings: applySettings
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

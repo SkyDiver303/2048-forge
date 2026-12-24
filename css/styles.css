@@ -314,3 +314,35 @@ body[data-theme="midnight"] .tile.e1, body[data-theme="midnight"] .tile.e2 { col
   .flux-block { justify-self: end; text-align: right; }
 }
 body.reduce-motion .tile { transition: none !important; }
+
+.cine {
+  position: fixed; inset: 0; z-index: 80;
+  background: #1a120c; color: #f3e6c8;
+  display: grid; place-items: center;
+}
+.cine-stage { width: min(720px, calc(100vw - 32px)); text-align: center; }
+.cine-title, .cine-cold { font-family: var(--serif); font-size: 28px; }
+.cine-ups, .cine-boards { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+.cine-up { border: 2px solid #c4a46a; padding: 4px 8px; }
+.cine-up.crossed { text-decoration: line-through; opacity: 0.45; }
+.cine-board {
+  width: 92px; height: 72px; border: 4px solid #c4a46a; background: #3a2a1c;
+  display: grid; place-items: center; font-size: 12px;
+}
+.cine-board.dark { background: #120c08; color: #6a5644; }
+.cine-board.crumble { transform: translateY(10px) rotate(-4deg); opacity: 0.15; }
+.cine-ash, .cine-kiln, .cine-cold { display: none; }
+.cine[data-phase="boom"] { background: #f3e6c8; color: #24180f; }
+.cine[data-phase="boom"] .cine-title { font-size: 64px; }
+.cine[data-phase="boom"] .cine-title::after { content: "  The forge bursts."; }
+.cine[data-phase="ash"] { background: #8a8178; }
+.cine[data-phase="ash"] .cine-boards, .cine[data-phase="ash"] .cine-ups { display: none; }
+.cine[data-phase="ash"] .cine-ash { display: block; font-size: 42px; font-family: var(--serif); }
+.cine[data-phase="kiln"] .cine-boards, .cine[data-phase="kiln"] .cine-ups, .cine[data-phase="kiln"] .cine-ash { display: none; }
+.cine[data-phase="kiln"] .cine-kiln, .cine[data-phase="kiln"] .cine-cold { display: block; }
+.cine[data-phase="kiln"] .cine-kiln {
+  margin: 16px auto; width: 140px; height: 140px; border: 6px solid #edc22e;
+  display: grid; place-items: center; background: #3a2a1c;
+}
+.cine-skip { position: fixed; right: 16px; bottom: 16px; }
+body.reduce-motion .cine-board { transition: none; }

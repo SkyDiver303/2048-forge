@@ -151,11 +151,25 @@
       UI.refresh();
     },
     prestige: function () {
+      const snap = {
+        boards: state.boards.map(function (board) { return GF.balance.def(board.index).name; }),
+        upgrades: []
+      };
+      GF.balance.GLOBAL_UPS.forEach(function (up) {
+        const level = up.pay === 'keystones' ? ((state.keystoneUps && state.keystoneUps[up.key]) || 0) : (state.global[up.key] || 0);
+        if (level && up.pay !== 'keystones') snap.upgrades.push(up.name);
+      });
+      state.boards.forEach(function (board) {
+        Object.keys(board.upgrades || {}).forEach(function (key) {
+          if (board.upgrades[key]) snap.upgrades.push(key);
+        });
+      });
       const info = E.prestige(state, rng);
       if (!info) return null;
       persist();
       UI.rebuildBoards();
       UI.refresh();
+      UI.playPrestigeCinematic(snap, state.prestiges || 0);
       return info;
     },
     clickGolden: function () {
