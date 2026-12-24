@@ -272,7 +272,8 @@
     assertEqual(E.aetherBreakdown(state).total, 0, 'the same lifetime does not pay twice');
     state.aetherUpgrades.echo = 1;
     state.prestiges = 1;
-    assertClose(B.permanentMult(state), 1.01 * 1.02, 1e-9, 'memory is 1% of prestige count, plus the first Remnant');
+    const ach = Object.keys(state.achievements || {}).length;
+    assertClose(B.permanentMult(state), 1.01 * 1.02 * (1 + 0.01 * ach), 1e-9, 'memory is 1% of prestige count, plus Remnants and achievements');
   })();
 
   (function bulkLeverAndBuyMax() {
@@ -551,6 +552,41 @@
     assertEqual(loaded.global.conduit, 4, 'saved keep choice still applies');
     assertEqual(loaded.global.ledger, 1, 'second kept global still applies');
     assertEqual(E.keystonesUnlocked(loaded), true, 'keystone purchases keep the currency unlocked');
+  })();
+
+  (function achievementsReachFiftyAndPersist() {
+    const list = GF.registry.achievements || [];
+    assert(list.length >= 50, 'at least 50 achievements');
+    const ids = {};
+    list.forEach(function (a) {
+      assert(!ids[a.id], 'achievement ids stay unique');
+      ids[a.id] = 1;
+      assert(GF.registry.icons.ART[a.icon], 'achievement icon exists for ' + a.id);
+    });
+    ['first-buy', 'first-merge', 'prestige', 'full-house'].forEach(function (id) {
+      assert(ids[id], 'existing achievement ' + id + ' stays');
+    });
+    const state = fresh(9);
+    state.achievements = { 'first-merge': 1, prestige: 1 };
+    state.stats.totalMerges = 1;
+    state.prestiges = 1;
+    E.grantAchievements(state);
+    assert(state.achievements['first-merge'], 'an older unlocked achievement stays');
+    const beforeCount = Object.keys(state.achievements).length;
+    const before = B.permanentMult(state);
+    state.achievements['tile-128'] = 1;
+    assertClose(B.permanentMult(state) / before, (1 + 0.01 * (beforeCount + 1)) / (1 + 0.01 * beforeCount), 1e-9, 'each achievement adds about 1%');
+    state.keystones = 4;
+    state.remnants = { rimTally: 1 };
+    state.totalFlux = B.AETHER_DIV * 8;
+    E.prestige(state, mulberry32(9));
+    assert(state.achievements['first-merge'] && state.achievements.prestige, 'achievements survive prestige');
+    assertEqual(state.keystones, 4, 'keystones survive prestige');
+    assert(state.remnants.rimTally, 'Remnants survive prestige');
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save achievements');
+    const loaded = S.load(mem);
+    assert(loaded.achievements['first-merge'], 'saved achievements reload');
   })();
 
   (function loreStagesRemnantsAndSaves() {

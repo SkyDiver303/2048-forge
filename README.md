@@ -26,7 +26,7 @@ Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. Th
 
 ## Header
 
-Left: the 2048 mark and a short inner thought. Click the thought to read the log. Center: the Flux number and the per-second rate. Right: a prestige progress bar, then Keystones as mark plus count once that currency is unlocked, then a small Prestige button when a prestige is ready. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right. Hovering the Keystone count shows how many you hold and how many you have earned. Aether, prestige count, and Keystones otherwise live on the prestige page.
+Left: the 2048 mark and a short inner thought that fits in full. Click the thought to read the log. Longer fragment text stays in the log and the Chronicle. Center: the Flux number and the per-second rate. Right: a prestige progress bar, then Keystones as mark plus count once that currency is unlocked, then a small Prestige button when a prestige is ready. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right. Hovering the Keystone count shows how many you hold and how many you have earned. Aether, prestige count, and Keystones otherwise live on the prestige page.
 
 Saves use `forge2048-save-v3` (export prefix `FORGE3:`). A readable v2 save is migrated. A GRIDFORGE v1 save cannot be migrated: the raw string is kept under `forge2048-save-corrupt` and a new game starts. An unreadable current save is copied to that backup and, if a previous good save exists (`forge2048-save-v3-prev`), that one is loaded. Settings can show the backup text. A second open tab is warned and stops writing so it does not clobber the first.
 
@@ -53,7 +53,7 @@ own          = (sum + highestBonus) × goldenBoard
 
 `bursarRate` is 2.5% per Bursar level, 5% after Bursar II, and 10% after Bursar III. 10% is the end of that line.
 
-`permanent = (1 + 0.05×Flux Amplifier) × (1 + 0.01×prestiges×Kiln Memory) × (1 + 0.05×Flux Conduit + 0.05×each Spark line) × (1.03 if Open Ledger) × (1 + 0.02×Remnants owned)`.
+`permanent = (1 + 0.05×Flux Amplifier) × (1 + 0.01×prestiges×Kiln Memory) × (1 + 0.05×Flux Conduit + 0.05×each Spark line) × (1.03 if Open Ledger) × (1 + 0.02×Remnants owned) × (1 + 0.01×achievements unlocked)`.
 
 Each board also adds `baked`, a flat Flux per second. Baked income is granted when that board fills and lasts only until prestige.
 
@@ -88,7 +88,7 @@ earned = floor((lifetimeFlux / 1e8) ^ (1/3))     # 1e8 Flux → 1, 8e8 → 2, 2.
 gain   = max(0, earned − aether already claimed)
 ```
 
-Lifetime Flux is never reset. Claiming adds `gain` to Aether on hand and to the claimed total, so the same lifetime does not pay twice. Prestige clears Flux on hand, run upgrades, buffs, and every board (including baked income), then relights the Hand Kiln. Aether, Aether upgrades, themes, lifetime Flux, Keystones, and anything bought with Keystones stay. Starter Crumbs adds `10^(3+level)` Flux after the reset (level 1 is 10,000).
+Lifetime Flux is never reset. Claiming adds `gain` to Aether on hand and to the claimed total, so the same lifetime does not pay twice. Prestige clears Flux on hand, run upgrades, buffs, and every board (including baked income), then relights the Hand Kiln. Aether, Aether upgrades, themes, lifetime Flux, Keystones, anything bought with Keystones, Remnants, achievements, and lore stay. Starter Crumbs adds `10^(3+level)` Flux after the reset (level 1 is 10,000).
 
 The prestige page is closed during normal play. Press Prestige when the button is showing, spend Aether, then Return to Forge. Hover tooltips on that page were removed. Each prestige upgrade shows `level/max`, the same shape as local upgrades.
 
@@ -154,7 +154,7 @@ Heavy Ingots ignores that old +20% line. Its 4 chance is at least 40%, and once 
 | Split Hearth | 35% of merges split off a bonus tile one step smaller |
 | Crown Works | Strongest line. Boosts every other board by 6% × its highest exponent |
 
-**Run upgrades** (Flux, reset on prestige). Repeatable: Flux Conduit `15000 × 2.15^level` (cap 40), Shared Gears `40000 × 2.25^level` (cap 25), Tithe Contract `25000 × 2.3^level` (cap 12), Bursar `60000 × 2.2^level` (cap 20). One-time: Open Ledger 2,500, Manual Spark 250,000, Ingot Bell 1,000,000, Jam Insurance 5,000,000, Wide Foundations 1,500,000, Overseer 8,000,000.
+**Run upgrades** (Flux, reset on prestige). Repeatable: Flux Conduit `60000 × 2.25^level` (cap 40), Shared Gears `150000 × 2.35^level` (cap 20), Tithe Contract `120000 × 2.4^level` (cap 10), Kiln Chorus `90000 × 2.3^level` (cap 10), Bursar `400000 × 2.4^level` (cap 10). One-time: Open Ledger 20,000, Estimator 75,000, Manual Spark 2,000,000, Ingot Bell 8,000,000, Overseer 40,000,000, Frugal Press 250,000,000. Keystone Kiln is paid in Keystones and stays after prestige. Extra globals unlock Bursar II and Bursar III, plus the Spark and board-skim buys.
 
 **Aether upgrades** cost `max(1, round(base × growth^level))` unless noted. The prestige page lists each one as `level/max`. Palette Press is 4, 12, 30, 80, 180 across five levels. Keep a Global is 55, 140, 320. Amplifier base 1 growth 1.62; Kiln Memory 1 / 1.7; Golden Ratio 1 / 1.75; Warm Start 1 / 1.8; Rich Seed 1 / 1.65; Heavenly Tithe base 2 growth 1.75; Seasoned Hands 1 / 1.8; Lasting Heat 1 / 1.65; Deep Vault 1 / 1.55; Idle Embers base 2 growth 1.6; Lucky Hour 1 / 1.7; Starter Crumbs 1 / 2.1; Factory Charter base 2 growth 1.7. Jam Insurance stays in the prestige tree.
 
@@ -181,7 +181,7 @@ Banked Ingots pays a partial rolled outcome when an ingot falls away unclicked, 
 
 **Offline.** A gap under 20 seconds runs at full speed. A longer gap is capped at `(20 + 15×Deep Vault)` minutes of wall time, then multiplied by offline speed `min(0.90, 0.10 + 0.04×Idle Embers)` before the boards are simulated. Early on, an hour away is about six minutes of work, and only if it fits in the 20-minute cap (so two minutes of work). The welcome-back popup shows after 30 seconds away when the mint was more than 1 Flux.
 
-**Soft-lock.** If a board has no legal move, a random `max(1, floor(tileCount / 3))` tiles are removed. Crown Works uses that same rule; the old extra 10% scrap is gone until a later chunk replaces that perk. If that empties the board, one 2 is placed. Jam Insurance stays in the prestige tree. It no longer refunds face value. Cover = `min(80%, 10% + 5% × (level − 1))`. Tiles removed = `max(1, floor(tileCount × (1/3) × (1 − cover)))`. Level 1 covers 10% of the scrap, and level 15 covers 80%.
+**Soft-lock.** If a board has no legal move, a random `max(1, floor(tileCount / 3))` tiles are removed. Crown Works uses that same scrap. Its perk is the boost it gives every other board: `1 + 0.06 × Crown Works highest exponent`. If a jam empties the board, one 2 is placed. Jam Insurance stays in the prestige tree. It no longer refunds face value. Cover = `min(80%, 10% + 5% × (level − 1))`. Tiles removed = `max(1, floor(tileCount × (1/3) × (1 − cover)))`. Level 1 covers 10% of the scrap, and level 15 covers 80%.
 
 **Admin.** Settings still holds Admin. Each press grants `1e18` Flux, 5,000 Aether on hand, and 2,000 Keystones. Admin Aether is not added to the claimed total. After the first press, Settings also shows Grant again and Unlock all boards.
 
@@ -191,13 +191,17 @@ Banked Ingots pays a partial rolled outcome when an ingot falls away unclicked, 
 
 The in-game Wiki (V.04) lists every upgrade’s cap, cost, and effect from the same registries the game uses. Exact local and global numbers live in `js/registry/`. The header prestige bar is always visible; the old Prestige Meter purchase is kept so existing saves still load.
 
+## Achievements
+
+There are 53 achievements. The original twelve stay, including their ids, so older saves keep what they unlocked. Each unlocked achievement gives +1% Flux. The bonus survives prestige. The Achievements page shows each bonus and the total. Hovering the Flux rate also shows the total achievement bonus.
+
 ## Lore
 
 The story is The Last Forge. Inner thoughts appear beside the 2048 mark and are kept in a log. Chronicle, next to Wiki, shows found fragments and empty slots for the rest. Parts 1–3 can appear early. Part 4 opens after the first prestige. Part 5 opens at prestige 4. Parts 6 and 7 open only once all 15 boards are restored and the forge has gone cold at least 5 times. After each Return the prestige page says `The forge has gone cold N times.`
 
 Each prestige uncovers one Remnant if any remain. A Remnant is a permanent +2% Flux and survives prestige, as do Keystones. Upgrade hover text can include a story sentence. Jam Insurance has no lore line. Jam lore does not state a fraction; gameplay still removes about one third of the tiles.
 
-Prestige plays a cinematic: upgrades cross out, boards darken and crumble, the forge bursts to ash, and the Hand Kiln returns. The save is written before the cinematic starts. Skip ends it. Reduced motion or a heavy frame load shortens it. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.
+Prestige plays a full-screen cinematic: the run’s upgrades cross out, the real boards darken and their tiles fall, a large burst throws particles outward, everything turns to ash, and the Hand Kiln returns. The save is written before the cinematic starts. Skip ends it. Reduced motion or a heavy frame load shortens it. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.
 
 ## What was added beyond the ask
 

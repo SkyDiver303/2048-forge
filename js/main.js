@@ -152,7 +152,13 @@
     },
     prestige: function () {
       const snap = {
-        boards: state.boards.map(function (board) { return GF.balance.def(board.index).name; }),
+        boards: state.boards.map(function (board) {
+          return {
+            name: GF.balance.def(board.index).name,
+            size: board.size,
+            tiles: board.tiles.map(function (tile) { return { r: tile.r, c: tile.c, exp: tile.exp }; })
+          };
+        }),
         upgrades: []
       };
       GF.balance.GLOBAL_UPS.forEach(function (up) {
@@ -160,8 +166,9 @@
         if (level && up.pay !== 'keystones') snap.upgrades.push(up.name);
       });
       state.boards.forEach(function (board) {
-        Object.keys(board.upgrades || {}).forEach(function (key) {
-          if (board.upgrades[key]) snap.upgrades.push(key);
+        const list = board.index === 0 ? GF.balance.MANUAL_UPS : GF.balance.AUTO_UPS;
+        (list || []).forEach(function (up) {
+          if (board.upgrades[up.key]) snap.upgrades.push(GF.balance.def(board.index).name + ' ' + up.name);
         });
       });
       const info = E.prestige(state, rng);

@@ -1106,7 +1106,8 @@
     els.prestigeBtn.hidden = info.total <= 0;
     els.prestigeBtn.textContent = 'Prestige';
     if (els.monologue) {
-      const thought = (s.lore && s.lore.thought) || 'The ash is still warm.';
+      let thought = (s.lore && s.lore.thought) || 'The ash is still warm.';
+      if (thought.length > 42) thought = 'The ash is still warm.';
       els.monologue.textContent = thought;
     }
     document.body.dataset.theme = s.settings.theme || 'classic';
@@ -1241,6 +1242,7 @@
       row('Lines', money(report.auto) + '/s');
       row('Tithe', money(report.tithe) + '/s');
       row('Total', money(report.perSecond) + '/s');
+      row('Achievements', '+' + achievementCount(s) + '% Flux');
       return node;
     }
     if (key === 'keystones') {
@@ -1305,16 +1307,27 @@
     painter(host);
   }
 
+  function achievementCount(s) {
+    const owned = s.achievements || {};
+    let n = 0;
+    (GF.registry.achievements || []).forEach(function (a) { if (owned[a.id]) n += 1; });
+    return n;
+  }
+
   function showAchievements() {
     const s = state();
+    if (E().grantAchievements) E().grantAchievements(s);
     pageShell('Achievements', function (host) {
+      const n = achievementCount(s);
+      const total = (GF.registry.achievements || []).length;
+      host.appendChild(h('p', '', n + ' of ' + total + ' unlocked. Achievement bonus: +' + n + '% Flux. Each achievement gives +1% Flux, and the bonus stays after prestige.'));
       const grid = h('div', 'grid-ups');
       (GF.registry.achievements || []).forEach(function (a) {
         const owned = s.achievements && s.achievements[a.id];
         const card = h('div', 'wide' + (owned ? ' afford' : ''));
         card.appendChild(iconEl(a.icon));
         card.appendChild(h('strong', '', a.name));
-        card.appendChild(h('span', '', named(a.desc) + (owned ? ' Done.' : '')));
+        card.appendChild(h('span', '', named(a.desc) + ' +1% Flux.' + (owned ? ' Done.' : '')));
         grid.appendChild(card);
       });
       host.appendChild(grid);
@@ -1404,17 +1417,40 @@
     const title = h('p', 'cine-title', 'The forge is going cold.');
     stage.appendChild(title);
     const ups = h('div', 'cine-ups');
-    (snap.upgrades || []).slice(0, 12).forEach(function (name) {
+    (snap.upgrades || []).slice(0, 18).forEach(function (name) {
       ups.appendChild(h('span', 'cine-up', name));
     });
     if (!ups.childElementCount) ups.appendChild(h('span', 'cine-up', 'This run’s upgrades'));
     stage.appendChild(ups);
     const boards = h('div', 'cine-boards');
-    (snap.boards || ['Hand Kiln']).forEach(function (name) {
-      boards.appendChild(h('div', 'cine-board', name));
+    (snap.boards || [{ name: 'Hand Kiln', size: 4, tiles: [] }]).forEach(function (board) {
+      const card = h('div', 'cine-board');
+      card.appendChild(h('strong', '', board.name || 'Board'));
+      const grid = h('div', 'cine-grid');
+      const size = board.size || 4;
+      grid.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+      const cells = [];
+      for (let i = 0; i < size * size; i++) cells.push(null);
+      (board.tiles || []).forEach(function (tile) {
+        if (tile.r >= 0 && tile.c >= 0 && tile.r < size && tile.c < size) cells[tile.r * size + tile.c] = tile;
+      });
+      cells.forEach(function (tile) {
+        const cell = h('i', 'cine-tile' + (tile ? ' filled' : ''));
+        if (tile) cell.textContent = String(Math.pow(2, tile.exp));
+        grid.appendChild(cell);
+      });
+      card.appendChild(grid);
+      boards.appendChild(card);
     });
     stage.appendChild(boards);
     const burst = h('div', 'cine-burst');
+    for (let i = 0; i < 28; i++) {
+      const bit = h('b', 'cine-spark');
+      const angle = (Math.PI * 2 * i) / 28;
+      bit.style.setProperty('--dx', Math.round(Math.cos(angle) * (180 + (i % 5) * 36)) + 'px');
+      bit.style.setProperty('--dy', Math.round(Math.sin(angle) * (140 + (i % 4) * 40)) + 'px');
+      burst.appendChild(bit);
+    }
     stage.appendChild(burst);
     const ash = h('div', 'cine-ash', 'Ash');
     stage.appendChild(ash);
@@ -1453,7 +1489,13 @@
     boardNodes.forEach(function (node, i) {
       later(afterUps + 420 * (i + 1), function () {
         node.classList.add('dark');
-        later(180, function () { node.classList.add('crumble'); });
+        later(180, function () {
+          node.classList.add('crumble');
+          node.querySelectorAll('.cine-tile').forEach(function (tile, n) {
+            tile.style.setProperty('--fall', (40 + (n % 5) * 18) + 'px');
+            tile.style.transitionDelay = (n * 18) + 'ms';
+          });
+        });
       });
     });
     const boomAt = afterUps + 420 * (boardNodes.length + 1);
@@ -1492,7 +1534,7 @@
     pageShell('Wiki', function (host) {
       host.appendChild(h('p', '', 'Version V.04. ' + new Date().toISOString().slice(0, 10) + '.'));
       host.appendChild(h('h3', '', 'Header'));
-      host.appendChild(h('p', '', 'The left of the header is the 2048 mark and a short inner thought. Click the thought to read the log. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right.'));
+      host.appendChild(h('p', '', 'The left of the header is the 2048 mark and a short inner thought that fits in full. Click the thought to read the log. Longer fragment text stays in the log and the Chronicle. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right.'));
       host.appendChild(h('h3', '', 'Words'));
       [
         ['Flux', 'Soft currency from tiles, spent on this run. Resets on prestige.'],
@@ -1522,6 +1564,10 @@
       host.appendChild(h('p', '', 'Chronicle sits beside Wiki. Found fragments show their text. Fragments not found yet stay as empty slots. Parts 1–3 can appear early. Part 4 opens after the first Returns. Part 5 opens later. Parts 6 and 7 open only near the end. After a Return, the prestige page says how many times the forge has gone cold. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.'));
       host.appendChild(h('h3', '', 'Remnants'));
       host.appendChild(h('p', '', 'Each prestige can uncover one Remnant, a buried tool. Each Remnant gives +2% Flux and stays after prestige. ' + B().KEYSTONE_NAME + ' also stay.'));
+      host.appendChild(h('h3', '', 'Achievements'));
+      host.appendChild(h('p', '', 'There are ' + (GF.registry.achievements || []).length + ' achievements. Each unlocked achievement gives +1% Flux, and that bonus stays after prestige. The Achievements page shows each bonus and the total. Hover the Flux rate to see the total achievement bonus. Older saves keep the achievements they already unlocked.'));
+      host.appendChild(h('h3', '', 'Prestige cinematic'));
+      host.appendChild(h('p', '', 'Prestige plays a full-screen cinematic. The run’s upgrades cross out, the boards darken and their tiles fall, a large burst throws particles outward, everything turns to ash, and the Hand Kiln returns. The save is written before the cinematic starts. Skip ends it. Reduced motion or a heavy frame load shortens it.'));
       host.appendChild(h('h3', '', 'Jam'));
       host.appendChild(h('p', '', 'If no slide is legal, about one third of the tiles on that board are removed at random: floor(tileCount / 3), at least 1. Crown Works uses that same scrap. If the board is emptied, one 2 is placed. Jam Insurance is a prestige upgrade. Cover starts at 10% and rises by 5% each level, up to 80%. Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).'));
       host.appendChild(h('h3', '', 'Hot ingot'));
