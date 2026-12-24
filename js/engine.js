@@ -581,7 +581,7 @@
     }
     if (result.merges) state.stats.totalMerges += result.merges;
     if (result.merges && GF.lore) {
-      GF.lore.note(state, 'merge', { kiln: board.index === 0, merges: result.merges }, rng);
+      GF.lore.note(state, 'merge', { kiln: board.index === 0, merges: result.merges });
       if (board.index === 0 && (board.heat || 0) >= 3) GF.lore.note(state, 'heat');
     }
     noteHighest(state, board);

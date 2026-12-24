@@ -83,7 +83,7 @@
         speak(state, thoughts.merge);
         reveal(state, 'law');
       }
-      if (detail && detail.kiln && rng && rng() < 0.08) {
+      if (detail && detail.kiln && Math.random() < 0.08) {
         state.lore.kilnRolls = (state.lore.kilnRolls || 0) + 1;
         speak(state, thoughts.kiln);
         reveal(state, 'curse');

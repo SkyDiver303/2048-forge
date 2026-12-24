@@ -26,7 +26,7 @@ Controls: arrows, WASD, or swipe the focused board. Keys 1–9 focus a board. Th
 
 ## Header
 
-Left: the 2048 mark alone. Center: the Flux number and the per-second rate. Right: a prestige progress bar, then Keystones as mark plus count once that currency is unlocked, then a small Prestige button when a prestige is ready. Stats, Achievements, Wiki, Themes, and Settings stay as they were. Hovering the Keystone count shows how many you hold and how many you have earned. Aether, prestige count, and Keystones otherwise live on the prestige page.
+Left: the 2048 mark and a short inner thought. Click the thought to read the log. Center: the Flux number and the per-second rate. Right: a prestige progress bar, then Keystones as mark plus count once that currency is unlocked, then a small Prestige button when a prestige is ready. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right. Hovering the Keystone count shows how many you hold and how many you have earned. Aether, prestige count, and Keystones otherwise live on the prestige page.
 
 Saves use `forge2048-save-v3` (export prefix `FORGE3:`). A readable v2 save is migrated. A GRIDFORGE v1 save cannot be migrated: the raw string is kept under `forge2048-save-corrupt` and a new game starts. An unreadable current save is copied to that backup and, if a previous good save exists (`forge2048-save-v3-prev`), that one is loaded. Settings can show the backup text. A second open tab is warned and stops writing so it does not clobber the first.
 
@@ -53,7 +53,7 @@ own          = (sum + highestBonus) × goldenBoard
 
 `bursarRate` is 2.5% per Bursar level, 5% after Bursar II, and 10% after Bursar III. 10% is the end of that line.
 
-`permanent = (1 + 0.05×Flux Amplifier) × (1 + 0.01×prestiges×Kiln Memory) × (1 + 0.05×Flux Conduit + 0.05×each Spark line) × (1.03 if Open Ledger)`.
+`permanent = (1 + 0.05×Flux Amplifier) × (1 + 0.01×prestiges×Kiln Memory) × (1 + 0.05×Flux Conduit + 0.05×each Spark line) × (1.03 if Open Ledger) × (1 + 0.02×Remnants owned)`.
 
 Each board also adds `baked`, a flat Flux per second. Baked income is granted when that board fills and lasts only until prestige.
 
@@ -102,7 +102,7 @@ The prestige page is closed during normal play. Press Prestige when the button i
 round(2200000 × 2.25^(index-1) × (1 − min(0.30, 0.05×Factory Charter)))
 ```
 
-Unlocking costs Flux only. There is no tile requirement. Boards still open in order. Index 0 is the Hand Kiln and is free. Auto cannot be bought on the Hand Kiln.
+Restoring a board costs Flux only. There is no tile requirement. Boards still restore in order. Index 0 is the Hand Kiln and is free. Auto cannot be bought on the Hand Kiln. Restoring a board shows that guild’s description.
 
 **Per-board upgrade costs.** Price of the next level, then multiplied by `1.75^(index-1)` on automated lines (the Hand Kiln is ×1). Early local prices are about 10% below the previous list. Wide Foundations halves the first Expand Grid purchase on each line.
 
@@ -190,6 +190,14 @@ Banked Ingots pays a partial rolled outcome when an ingot falls away unclicked, 
 **Bulk buy** is four separate prestige unlocks: 10, 50, 100, and Max, and only for Spawn Rate and Slide Engine.
 
 The in-game Wiki (V.04) lists every upgrade’s cap, cost, and effect from the same registries the game uses. Exact local and global numbers live in `js/registry/`. The header prestige bar is always visible; the old Prestige Meter purchase is kept so existing saves still load.
+
+## Lore
+
+The story is The Last Forge. Inner thoughts appear beside the 2048 mark and are kept in a log. Chronicle, next to Wiki, shows found fragments and empty slots for the rest. Parts 1–3 can appear early. Part 4 opens after the first prestige. Part 5 opens at prestige 4. Parts 6 and 7 open only once all 15 boards are restored and the forge has gone cold at least 5 times. After each Return the prestige page says `The forge has gone cold N times.`
+
+Each prestige uncovers one Remnant if any remain. A Remnant is a permanent +2% Flux and survives prestige, as do Keystones. Upgrade hover text can include a story sentence. Jam Insurance has no lore line. Jam lore does not state a fraction; gameplay still removes about one third of the tiles.
+
+Prestige plays a cinematic: upgrades cross out, boards darken and crumble, the forge bursts to ash, and the Hand Kiln returns. The save is written before the cinematic starts. Skip ends it. Reduced motion or a heavy frame load shortens it. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.
 
 ## What was added beyond the ask
 
