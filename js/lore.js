@@ -41,10 +41,17 @@
     return true;
   }
 
-  function speak(state, text) {
+  function shortThought(text) {
+    const line = String(text || '').replace(/\s+/g, ' ').trim();
+    if (line.length <= 42) return line;
+    return '';
+  }
+
+  function speak(state, text, thought) {
     const lore = ensure(state);
     if (!text) return;
-    lore.thought = text;
+    const shown = shortThought(thought || text);
+    if (shown) lore.thought = shown;
     lore.log.push(text);
     if (lore.log.length > 60) lore.log = lore.log.slice(lore.log.length - 60);
   }
@@ -56,7 +63,7 @@
     lore.found[id] = 1;
     lore.log.push(frag.title + '. ' + frag.text);
     if (lore.log.length > 60) lore.log = lore.log.slice(lore.log.length - 60);
-    lore.thought = (catalog().thoughts[frag.event] || frag.title);
+    lore.thought = shortThought(catalog().thoughts[frag.event] || frag.title) || frag.title;
     return frag;
   }
 
@@ -126,11 +133,11 @@
     }
     if (kind === 'upgrade') {
       const line = catalog().upgradeLore[detail];
-      if (line) speak(state, line);
+      if (line) speak(state, line, thoughts.upgrade);
       return;
     }
     if (kind === 'prestige') {
-      speak(state, 'The forge has gone cold ' + (state.prestiges || 0) + ' times.');
+      speak(state, 'The forge has gone cold ' + (state.prestiges || 0) + ' times.', thoughts.prestige);
       revealEvent(state, 'prestige');
       return;
     }

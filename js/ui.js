@@ -1106,7 +1106,8 @@
     els.prestigeBtn.hidden = info.total <= 0;
     els.prestigeBtn.textContent = 'Prestige';
     if (els.monologue) {
-      const thought = (s.lore && s.lore.thought) || 'The ash is still warm.';
+      let thought = (s.lore && s.lore.thought) || 'The ash is still warm.';
+      if (thought.length > 42) thought = 'The ash is still warm.';
       els.monologue.textContent = thought;
     }
     document.body.dataset.theme = s.settings.theme || 'classic';
@@ -1404,17 +1405,40 @@
     const title = h('p', 'cine-title', 'The forge is going cold.');
     stage.appendChild(title);
     const ups = h('div', 'cine-ups');
-    (snap.upgrades || []).slice(0, 12).forEach(function (name) {
+    (snap.upgrades || []).slice(0, 18).forEach(function (name) {
       ups.appendChild(h('span', 'cine-up', name));
     });
     if (!ups.childElementCount) ups.appendChild(h('span', 'cine-up', 'This run’s upgrades'));
     stage.appendChild(ups);
     const boards = h('div', 'cine-boards');
-    (snap.boards || ['Hand Kiln']).forEach(function (name) {
-      boards.appendChild(h('div', 'cine-board', name));
+    (snap.boards || [{ name: 'Hand Kiln', size: 4, tiles: [] }]).forEach(function (board) {
+      const card = h('div', 'cine-board');
+      card.appendChild(h('strong', '', board.name || 'Board'));
+      const grid = h('div', 'cine-grid');
+      const size = board.size || 4;
+      grid.style.gridTemplateColumns = 'repeat(' + size + ', 1fr)';
+      const cells = [];
+      for (let i = 0; i < size * size; i++) cells.push(null);
+      (board.tiles || []).forEach(function (tile) {
+        if (tile.r >= 0 && tile.c >= 0 && tile.r < size && tile.c < size) cells[tile.r * size + tile.c] = tile;
+      });
+      cells.forEach(function (tile) {
+        const cell = h('i', 'cine-tile' + (tile ? ' filled' : ''));
+        if (tile) cell.textContent = String(Math.pow(2, tile.exp));
+        grid.appendChild(cell);
+      });
+      card.appendChild(grid);
+      boards.appendChild(card);
     });
     stage.appendChild(boards);
     const burst = h('div', 'cine-burst');
+    for (let i = 0; i < 28; i++) {
+      const bit = h('b', 'cine-spark');
+      const angle = (Math.PI * 2 * i) / 28;
+      bit.style.setProperty('--dx', Math.round(Math.cos(angle) * (180 + (i % 5) * 36)) + 'px');
+      bit.style.setProperty('--dy', Math.round(Math.sin(angle) * (140 + (i % 4) * 40)) + 'px');
+      burst.appendChild(bit);
+    }
     stage.appendChild(burst);
     const ash = h('div', 'cine-ash', 'Ash');
     stage.appendChild(ash);
@@ -1453,7 +1477,13 @@
     boardNodes.forEach(function (node, i) {
       later(afterUps + 420 * (i + 1), function () {
         node.classList.add('dark');
-        later(180, function () { node.classList.add('crumble'); });
+        later(180, function () {
+          node.classList.add('crumble');
+          node.querySelectorAll('.cine-tile').forEach(function (tile, n) {
+            tile.style.setProperty('--fall', (40 + (n % 5) * 18) + 'px');
+            tile.style.transitionDelay = (n * 18) + 'ms';
+          });
+        });
       });
     });
     const boomAt = afterUps + 420 * (boardNodes.length + 1);
