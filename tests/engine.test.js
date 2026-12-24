@@ -272,7 +272,7 @@
     assertEqual(E.aetherBreakdown(state).total, 0, 'the same lifetime does not pay twice');
     state.aetherUpgrades.echo = 1;
     state.prestiges = 1;
-    assertClose(B.permanentMult(state), 1.01, 1e-9, 'memory is 1% of prestige count');
+    assertClose(B.permanentMult(state), 1.01 * 1.02, 1e-9, 'memory is 1% of prestige count, plus the first Remnant');
   })();
 
   (function bulkLeverAndBuyMax() {
@@ -551,6 +551,42 @@
     assertEqual(loaded.global.conduit, 4, 'saved keep choice still applies');
     assertEqual(loaded.global.ledger, 1, 'second kept global still applies');
     assertEqual(E.keystonesUnlocked(loaded), true, 'keystone purchases keep the currency unlocked');
+  })();
+
+  (function loreStagesRemnantsAndSaves() {
+    const state = fresh(4);
+    GF.lore.note(state, 'start');
+    assert(state.lore.found.ash, 'opening the forge finds the ash fragment');
+    state.stats.totalMerges = 1;
+    GF.lore.note(state, 'merge', { kiln: true });
+    assert(state.lore.found.law, 'the first merge finds the Law of Pairs');
+    GF.lore.note(state, 'jam');
+    assert(state.lore.found.jam, 'a jam finds its fragment');
+    const jam = GF.lore.fragmentById('jam');
+    assert(jam.text.indexOf('quarter') === -1, 'jam lore does not state a conflicting fraction');
+    assert(GF.lore.upgradeLine('insurance') === '', 'Jam Insurance stays out of the lore');
+    state.prestiges = 0;
+    state.totalFlux = B.AETHER_DIV * 8;
+    state.keystones = 3;
+    const paid = E.prestige(state, mulberry32(4));
+    assert(paid && paid.total > 0, 'prestige pays');
+    assertEqual(state.keystones, 3, 'keystones stay after prestige');
+    assert(state.remnants.rimTally, 'the first prestige uncovers a Remnant');
+    assert(state.lore.found['ash-memory'], 'the first prestige opens Part Four');
+    assert(!state.lore.found.singularity, 'Part Six stays closed before the end');
+    const mem = S.memory();
+    assert(S.save(state, mem), 'save lore');
+    const loaded = S.load(mem);
+    assert(loaded.remnants.rimTally, 'Remnants reload');
+    assert(loaded.lore.found.law, 'found fragments reload');
+    assertEqual(loaded.keystones, 3, 'keystones reload');
+    const old = fresh(5);
+    delete old.lore;
+    delete old.remnants;
+    const mem2 = S.memory();
+    assert(S.save(old, mem2), 'save without lore fields');
+    const revived = S.load(mem2);
+    assert(revived.lore && revived.remnants, 'an older save gains empty lore fields');
   })();
 
   (function tileImagesMigrateAndReload() {

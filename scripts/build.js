@@ -13,7 +13,8 @@ const jsFiles = [
   'registry/global.js',
   'registry/prestige.js',
   'registry/achievements.js',
-  'balance.js', 'engine.js', 'storage.js', 'particles.js', 'ui.js', 'main.js'
+  'registry/lore.js',
+  'balance.js', 'lore.js', 'engine.js', 'storage.js', 'particles.js', 'ui.js', 'main.js'
 ];
 
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

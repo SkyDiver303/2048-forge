@@ -12,7 +12,7 @@ const context = {
 };
 context.globalThis = context;
 vm.createContext(context);
-['js/format.js', 'js/registry/icons.js', 'js/registry/boards.js', 'js/registry/local.js', 'js/registry/global.js', 'js/registry/prestige.js', 'js/registry/achievements.js', 'js/balance.js', 'js/engine.js'].forEach(function (file) {
+['js/format.js', 'js/registry/icons.js', 'js/registry/boards.js', 'js/registry/local.js', 'js/registry/global.js', 'js/registry/prestige.js', 'js/registry/achievements.js', 'js/registry/lore.js', 'js/balance.js', 'js/lore.js', 'js/engine.js'].forEach(function (file) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
 });
 

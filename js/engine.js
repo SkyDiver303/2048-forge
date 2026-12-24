@@ -309,6 +309,7 @@
     pay(state, gain);
     state.stats.softLocks += 1;
     state.stats.salvageFlux += gain;
+    if (GF.lore) GF.lore.note(state, 'jam');
     return gain;
   }
 
@@ -332,6 +333,7 @@
     const gained = 1 + Math.floor((board.highestExp || 0) / 11);
     state.keystones = (state.keystones || 0) + gained;
     state.stats.keystonesEarned = (state.stats.keystonesEarned || 0) + gained;
+    if (GF.lore) GF.lore.note(state, 'keystone');
     return { lumps: gained, baked: sum };
   }
 
@@ -578,6 +580,10 @@
       if (wasCold) board.heatAcc = 0;
     }
     if (result.merges) state.stats.totalMerges += result.merges;
+    if (result.merges && GF.lore) {
+      GF.lore.note(state, 'merge', { kiln: board.index === 0, merges: result.merges });
+      if (board.index === 0 && (board.heat || 0) >= 3) GF.lore.note(state, 'heat');
+    }
     noteHighest(state, board);
     result.burst = twistMergePay(state, board, result, rng);
     const spawned = spawnInto(state, board, rng);
@@ -774,6 +780,7 @@
     const type = B().rollIngot(rng);
     const result = applyGolden(state, type, rng, 1);
     loreFragmentHook(state, rng);
+    if (GF.lore) GF.lore.note(state, 'ingot');
     rollGap(state, rng);
     if (state.goldenChain) {
       state.goldenChain = false;
@@ -999,7 +1006,9 @@
       undoSnap: null,
       stats: emptyStats(),
       nextBoardId: 1,
-      runHighest: 1
+      runHighest: 1,
+      remnants: {},
+      lore: { found: {}, log: [], thought: 'The ash is still warm.', endingSeen: false, kilnRolls: 0 }
     };
     rollGap(state, rng);
     const kiln = createBoard(state, 0, rng);
@@ -1118,6 +1127,10 @@
        Spawns don't pay. Reset runFlux dirtied by nothing. */
     state.runFlux = 0;
     rollGap(state, rng);
+    if (GF.lore) {
+      GF.lore.grantRemnant(state);
+      GF.lore.note(state, 'prestige');
+    }
     return info;
   }
 
@@ -1292,6 +1305,7 @@
     if (key === 'auto' && board.index > 0 && board.upgrades.auto === 1) board.mode = 'auto';
     state.stats.upgradesBought = (state.stats.upgradesBought || 0) + 1;
     grantAchievements(state);
+    if (GF.lore) GF.lore.note(state, 'upgrade', key);
     return true;
   }
 
@@ -1336,6 +1350,7 @@
     state.global[key] = level + 1;
     state.stats.upgradesBought = (state.stats.upgradesBought || 0) + 1;
     grantAchievements(state);
+    if (GF.lore) GF.lore.note(state, 'upgrade', key);
     return true;
   }
 
@@ -1403,6 +1418,7 @@
     if (price == null || state.aether < price) return false;
     state.aether -= price;
     state.aetherUpgrades[key] = level + 1;
+    if (GF.lore) GF.lore.note(state, 'upgrade', key);
     return true;
   }
 
@@ -1423,6 +1439,7 @@
     state.boards.push(board);
     state.focused = board.id;
     board.collapsed = false;
+    if (GF.lore) GF.lore.note(state, 'restore', index);
     return board;
   }
 
