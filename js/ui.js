@@ -1534,7 +1534,7 @@
     pageShell('Wiki', function (host) {
       host.appendChild(h('p', '', 'Version V.04. ' + new Date().toISOString().slice(0, 10) + '.'));
       host.appendChild(h('h3', '', 'Header'));
-      host.appendChild(h('p', '', 'The left of the header is the 2048 mark and a short inner thought. Click the thought to read the log. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right.'));
+      host.appendChild(h('p', '', 'The left of the header is the 2048 mark and a short inner thought that fits in full. Click the thought to read the log. Longer fragment text stays in the log and the Chronicle. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right.'));
       host.appendChild(h('h3', '', 'Words'));
       [
         ['Flux', 'Soft currency from tiles, spent on this run. Resets on prestige.'],
@@ -1564,6 +1564,10 @@
       host.appendChild(h('p', '', 'Chronicle sits beside Wiki. Found fragments show their text. Fragments not found yet stay as empty slots. Parts 1–3 can appear early. Part 4 opens after the first Returns. Part 5 opens later. Parts 6 and 7 open only near the end. After a Return, the prestige page says how many times the forge has gone cold. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.'));
       host.appendChild(h('h3', '', 'Remnants'));
       host.appendChild(h('p', '', 'Each prestige can uncover one Remnant, a buried tool. Each Remnant gives +2% Flux and stays after prestige. ' + B().KEYSTONE_NAME + ' also stay.'));
+      host.appendChild(h('h3', '', 'Achievements'));
+      host.appendChild(h('p', '', 'There are ' + (GF.registry.achievements || []).length + ' achievements. Each unlocked achievement gives +1% Flux, and that bonus stays after prestige. The Achievements page shows each bonus and the total. Hover the Flux rate to see the total achievement bonus. Older saves keep the achievements they already unlocked.'));
+      host.appendChild(h('h3', '', 'Prestige cinematic'));
+      host.appendChild(h('p', '', 'Prestige plays a full-screen cinematic. The run’s upgrades cross out, the boards darken and their tiles fall, a large burst throws particles outward, everything turns to ash, and the Hand Kiln returns. The save is written before the cinematic starts. Skip ends it. Reduced motion or a heavy frame load shortens it.'));
       host.appendChild(h('h3', '', 'Jam'));
       host.appendChild(h('p', '', 'If no slide is legal, about one third of the tiles on that board are removed at random: floor(tileCount / 3), at least 1. Crown Works uses that same scrap. If the board is emptied, one 2 is placed. Jam Insurance is a prestige upgrade. Cover starts at 10% and rises by 5% each level, up to 80%. Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).'));
       host.appendChild(h('h3', '', 'Hot ingot'));
