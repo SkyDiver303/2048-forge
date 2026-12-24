@@ -247,7 +247,27 @@
         upgradesBought: Math.max(0, num(statsIn.upgradesBought, 0))
       },
       nextBoardId: Math.max(nextId, Math.floor(num(raw.nextBoardId, nextId))),
-      runHighest: Math.max(runHighest, Math.floor(num(raw.runHighest, runHighest)))
+      runHighest: Math.max(runHighest, Math.floor(num(raw.runHighest, runHighest))),
+      remnants: (function () {
+        const out = {};
+        const src = raw.remnants && typeof raw.remnants === 'object' ? raw.remnants : {};
+        Object.keys(src).forEach(function (k) { if (src[k]) out[k] = 1; });
+        return out;
+      })(),
+      lore: (function () {
+        const src = raw.lore && typeof raw.lore === 'object' ? raw.lore : {};
+        const found = {};
+        const srcFound = src.found && typeof src.found === 'object' ? src.found : {};
+        Object.keys(srcFound).forEach(function (k) { if (srcFound[k]) found[k] = 1; });
+        const log = Array.isArray(src.log) ? src.log.filter(function (line) { return typeof line === 'string'; }).slice(-60) : [];
+        return {
+          found: found,
+          log: log,
+          thought: typeof src.thought === 'string' ? src.thought.slice(0, 240) : 'The ash is still warm.',
+          endingSeen: !!src.endingSeen,
+          kilnRolls: Math.max(0, Math.floor(num(src.kilnRolls, 0)))
+        };
+      })()
     };
   }
 

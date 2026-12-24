@@ -322,7 +322,8 @@
     }
     const conduit = 1 + 0.05 * ((state.global && state.global.conduit) || 0) + 0.05 * sparks;
     const ledger = state.global && state.global.ledger ? 1.03 : 1;
-    return amp * echo * conduit * ledger;
+    const remnants = GF.lore && GF.lore.remnantMult ? GF.lore.remnantMult(state) : 1;
+    return amp * echo * conduit * ledger * remnants;
   }
 
   function frenzyOn(state) {

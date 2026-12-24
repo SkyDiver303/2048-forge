@@ -36,7 +36,9 @@ const libs = [
   'js/registry/global.js',
   'js/registry/prestige.js',
   'js/registry/achievements.js',
+  'js/registry/lore.js',
   'js/balance.js',
+  'js/lore.js',
   'js/engine.js',
   'js/storage.js'
 ];
