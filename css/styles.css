@@ -360,7 +360,8 @@ body.reduce-motion .tile { transition: none !important; }
   from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   to { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0.15; }
 }
-.cine[data-phase="boom"] .cine-boards, .cine[data-phase="boom"] .cine-ups { opacity: 0.15; }
+.cine[data-phase="boom"] .cine-boards, .cine[data-phase="boom"] .cine-ups { display: none; }
+.cine[data-phase="boom"] .cine-burst { width: min(86vw, 760px); height: min(70vh, 620px); }
 .cine[data-phase="ash"] { background: #8a8178; }
 .cine[data-phase="ash"] .cine-boards, .cine[data-phase="ash"] .cine-ups { display: none; }
 .cine[data-phase="ash"] .cine-ash { display: block; font-size: 42px; font-family: var(--serif); }
