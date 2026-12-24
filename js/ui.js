@@ -48,7 +48,8 @@
 
     const bar = h('header', 'topbar');
     bar.innerHTML =
-      '<div class="logo"><div class="mark" aria-hidden="true" title="2048 Forge">2048</div></div>' +
+      '<div class="logo"><div class="mark" aria-hidden="true" title="2048 Forge">2048</div>' +
+      '<button class="monologue" id="monologue" type="button">The ash is still warm.</button></div>' +
       '<div class="flux-block"><div class="flux" id="flux">0</div>' +
       '<button class="rate" id="rate" type="button" data-tip="rate">+0/s</button></div>' +
       '<div class="top-actions">' +
@@ -60,7 +61,7 @@
       '<button class="bar-btn" id="stats-btn" type="button">Stats</button>' +
       '<button class="bar-btn" id="achieve-btn" type="button">Achievements</button>' +
       '<button class="bar-btn" id="wiki-btn" type="button">Wiki</button>' +
-      '<span class="chronicle-slot" hidden aria-hidden="true"></span>' +
+      '<button class="bar-btn" id="chronicle-btn" type="button">Chronicle</button>' +
       '<button class="bar-btn" id="theme-btn" type="button">Themes</button>' +
       '<button class="bar-btn" id="settings-btn" type="button" aria-label="Settings">Set</button>' +
       '</div>';
@@ -101,6 +102,7 @@
       app: app, flux: bar.querySelector('#flux'), rate: bar.querySelector('#rate'),
       keystones: bar.querySelector('#keystone-pill'), prestigeBtn: bar.querySelector('#prestige-btn'),
       boards: forge.querySelector('#boards'), side: forge.querySelector('#side'),
+      monologue: bar.querySelector('#monologue'),
       forge: forge, prestige: prestige, stats: stats, tip: tip,
       modalBack: modalBack, modal: modalBack.querySelector('.modal'),
       toasts: toasts, ingot: ingot
@@ -113,6 +115,8 @@
     bar.querySelector('#stats-btn').addEventListener('click', showStats);
     bar.querySelector('#achieve-btn').addEventListener('click', showAchievements);
     bar.querySelector('#wiki-btn').addEventListener('click', showWiki);
+    bar.querySelector('#chronicle-btn').addEventListener('click', showChronicle);
+    bar.querySelector('#monologue').addEventListener('click', showThoughtLog);
     bar.querySelector('#theme-btn').addEventListener('click', showThemes);
     bar.querySelector('#settings-btn').addEventListener('click', showSettings);
     ingot.addEventListener('click', function () { api.clickGolden(); });
@@ -686,7 +690,7 @@
       const btn = h('button', 'wide once');
       btn.type = 'button';
       btn.appendChild(iconEl(nd.icon));
-      btn.appendChild(h('strong', '', 'Open ' + nd.name));
+      btn.appendChild(h('strong', '', 'Restore ' + nd.name));
       btn.appendChild(h('span', '', money(price)));
       btn.disabled = s.flux < price;
       btn.dataset.price = String(price);
@@ -795,6 +799,8 @@
     head.appendChild(back);
     rootEl.appendChild(head);
     rootEl.appendChild(h('p', '', 'Aether on hand ' + money(s.aether) + '. Claimed ' + money(s.totalAether) + '. Prestiges ' + (s.prestiges || 0) + '.'));
+    if ((s.prestiges || 0) > 0) rootEl.appendChild(h('p', '', GF.lore.coldLine(s)));
+    paintRemnants(rootEl, s);
     if (E().keystonesUnlocked(s)) {
       rootEl.appendChild(h('p', '', B().KEYSTONE_NAME + ' ' + money(s.keystones || 0) + '. They stay after prestige.'));
     }
@@ -802,7 +808,7 @@
     const gain = h('div', 'offline-num', info.total > 0 ? '+' + info.total + ' Aether' : '0 Aether ready');
     rootEl.appendChild(gain);
     rootEl.appendChild(h('p', '', info.total > 0
-      ? 'Prestiging resets Flux, every line, and this run’s upgrades. Aether upgrades, themes, lifetime Flux, and ' + B().KEYSTONE_NAME + ' stay.'
+      ? 'Prestiging resets Flux, every line, and this run’s upgrades. Aether upgrades, themes, lifetime Flux, Remnants, and ' + B().KEYSTONE_NAME + ' stay.'
       : 'Next Aether at ' + money(info.nextAt) + ' lifetime Flux.'));
     paintKeepPicker(rootEl, s);
     const go = h('button', 'primary', info.total > 0 ? 'Prestige for ' + info.total : 'Not enough lifetime Flux');
@@ -1099,6 +1105,10 @@
     }
     els.prestigeBtn.hidden = info.total <= 0;
     els.prestigeBtn.textContent = 'Prestige';
+    if (els.monologue) {
+      const thought = (s.lore && s.lore.thought) || 'The ash is still warm.';
+      els.monologue.textContent = thought;
+    }
     document.body.dataset.theme = s.settings.theme || 'classic';
     document.body.classList.toggle('reduce-motion', reduced());
     document.body.classList.toggle('snap', !!s.perfLow);
@@ -1200,6 +1210,7 @@
       row('Next', price == null ? 'Maxed' : effectLine(id, nextBoard, s));
       row('Cost', price == null ? '—' : money(price));
       if (board.index > 0) row('Board price', F().formatMult(B().boardCostScale(board.index)) + ' this line');
+      addLoreLine(node, id);
       return node;
     }
     if (key.indexOf('g:') === 0) {
@@ -1209,6 +1220,7 @@
       node.appendChild(h('p', '', def.blurb));
       const price = B().globalCost(id, s.global[id] || 0);
       row('Cost', price == null ? 'Owned' : money(price));
+      addLoreLine(node, id);
       return node;
     }
     if (key.indexOf('a:') === 0) {
@@ -1218,6 +1230,7 @@
       node.appendChild(h('p', '', def.blurb));
       const price = B().aetherCost(id, s.aetherUpgrades[id] || 0);
       row('Cost', price == null ? 'Owned' : price + ' Aether');
+      addLoreLine(node, id);
       return node;
     }
     if (key === 'rate') {
@@ -1308,11 +1321,98 @@
     });
   }
 
+  function addLoreLine(node, key) {
+    const line = GF.lore && GF.lore.upgradeLine(key);
+    if (!line) return;
+    const p = h('p', 'lore-line', line);
+    node.appendChild(p);
+  }
+
+  function paintRemnants(rootEl, s) {
+    const list = (GF.registry.lore && GF.registry.lore.remnants) || [];
+    const owned = list.filter(function (item) { return s.remnants && s.remnants[item.key]; });
+    if (!owned.length) return;
+    rootEl.appendChild(h('h3', '', 'Remnants'));
+    owned.forEach(function (item) {
+      const row = h('p', 'remnant');
+      row.appendChild(iconEl(item.icon));
+      row.appendChild(document.createTextNode(' ' + item.name + '. ' + item.blurb));
+      rootEl.appendChild(row);
+    });
+  }
+
+  function showThoughtLog() {
+    const s = state();
+    const wrap = h('div');
+    wrap.appendChild(h('h2', '', 'Inner thoughts'));
+    const log = (s.lore && s.lore.log) || [];
+    if (!log.length) wrap.appendChild(h('p', '', 'Nothing written yet.'));
+    log.slice().reverse().forEach(function (line) { wrap.appendChild(h('p', '', line)); });
+    const done = h('button', 'primary', 'Close');
+    done.type = 'button';
+    done.addEventListener('click', closeModal);
+    wrap.appendChild(h('div', 'actions')).appendChild(done);
+    openModal(wrap);
+  }
+
+  function showGuild(index) {
+    const def = B().def(index);
+    const wrap = h('div');
+    wrap.dataset.role = 'guild';
+    wrap.appendChild(h('h2', '', def.name + ' restored'));
+    wrap.appendChild(h('p', '', GF.lore.guildText(index) || def.blurb));
+    const done = h('button', 'primary', 'Back to the forge');
+    done.type = 'button';
+    done.addEventListener('click', closeModal);
+    wrap.appendChild(h('div', 'actions')).appendChild(done);
+    openModal(wrap);
+  }
+
+  function showChronicle() {
+    const s = state();
+    if (GF.lore) GF.lore.ensure(s);
+    pageShell('Chronicle', function (host) {
+      host.appendChild(h('p', '', 'Found fragments are written out. Slots still empty have not been found.'));
+      if ((s.prestiges || 0) > 0) host.appendChild(h('p', '', GF.lore.coldLine(s)));
+      const list = (GF.registry.lore && GF.registry.lore.fragments) || [];
+      list.forEach(function (frag) {
+        const found = s.lore && s.lore.found && s.lore.found[frag.id];
+        const card = h('div', 'fragment' + (found ? ' found' : ' empty'));
+        card.dataset.fragment = frag.id;
+        card.appendChild(h('strong', '', found ? frag.title : 'Empty slot'));
+        card.appendChild(h('span', '', found ? frag.text : 'Not found yet.'));
+        host.appendChild(card);
+      });
+      if (s.lore && (s.lore.endingSeen || (s.lore.found && s.lore.found.letters))) {
+        const replay = h('button', 'primary', 'Replay the Singularity');
+        replay.type = 'button';
+        replay.addEventListener('click', function () { playEnding(true); });
+        host.appendChild(replay);
+      }
+    });
+  }
+
+  function playEnding(replay) {
+    if (!replay && GF.lore) GF.lore.note(state(), 'ending');
+    if (replay && GF.lore && !state().lore.endingSeen) GF.lore.note(state(), 'ending');
+    const wrap = h('div');
+    wrap.dataset.role = 'ending';
+    wrap.appendChild(h('h2', '', 'The Singularity'));
+    wrap.appendChild(h('p', '', 'The Hand Kiln opens. The curse is a lock, and the maker’s mark is yours.'));
+    wrap.appendChild(h('p', '', GF.lore.fragmentById('last-return').text));
+    wrap.appendChild(h('p', '', 'The forge keeps playing.'));
+    const done = h('button', 'primary', 'Keep playing');
+    done.type = 'button';
+    done.addEventListener('click', closeModal);
+    wrap.appendChild(h('div', 'actions')).appendChild(done);
+    openModal(wrap);
+  }
+
   function showWiki() {
     pageShell('Wiki', function (host) {
       host.appendChild(h('p', '', 'Version V.04. ' + new Date().toISOString().slice(0, 10) + '.'));
       host.appendChild(h('h3', '', 'Header'));
-      host.appendChild(h('p', '', 'The left of the header is the 2048 mark. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Themes, and Settings stay on the right.'));
+      host.appendChild(h('p', '', 'The left of the header is the 2048 mark and a short inner thought. Click the thought to read the log. The center is the Flux total and the Flux per second. The prestige slot is a progress bar toward the next Aether. When a prestige is ready, a small Prestige button appears beside that bar. ' + B().KEYSTONE_NAME + ' appear next to the bar only after the currency is unlocked, as the mark and the count. Hover that count for how many you hold and how many you have earned. Stats, Achievements, Wiki, Chronicle, Themes, and Settings stay on the right.'));
       host.appendChild(h('h3', '', 'Words'));
       [
         ['Flux', 'Soft currency from tiles, spent on this run. Resets on prestige.'],
@@ -1336,8 +1436,12 @@
       host.appendChild(h('p', '', 'The prestige page opens only from the Prestige button, and that button appears only when a prestige is ready. There is no other way into the shop during a run. After you prestige you can stay on the page to spend Aether, then Return to Forge. Prestige upgrades show level/max, such as 12/40. Keep a Global lets you pick which owned globals survive the reset, up to 3. That choice stays until you change it.'));
       host.appendChild(h('h3', '', 'Full board'));
       host.appendChild(h('p', '', 'When a board has no empty cell, and it was not already full, you gain ' + B().KEYSTONE_NAME + ' (1, plus 1 more per 2048-sized exponent) and the sum of the faces is added to that board’s income until you prestige. Filling again within 90 seconds does not pay twice.'));
-      host.appendChild(h('h3', '', 'Unlocking boards'));
-      host.appendChild(h('p', '', 'The next board opens in order for Flux alone. There is no tile requirement. The button shows the price.'));
+      host.appendChild(h('h3', '', 'Restoring boards'));
+      host.appendChild(h('p', '', 'The next board is restored in order for Flux alone. There is no tile requirement. The button says Restore and shows the price. Restoring a board shows that guild’s description. Later boards can uncover a lore fragment.'));
+      host.appendChild(h('h3', '', 'Chronicle'));
+      host.appendChild(h('p', '', 'Chronicle sits beside Wiki. Found fragments show their text. Fragments not found yet stay as empty slots. Parts 1–3 can appear early. Part 4 opens after the first Returns. Part 5 opens later. Parts 6 and 7 open only near the end. After a Return, the prestige page says how many times the forge has gone cold. The Singularity ending can be replayed from the Chronicle, and the save keeps playing afterward.'));
+      host.appendChild(h('h3', '', 'Remnants'));
+      host.appendChild(h('p', '', 'Each prestige can uncover one Remnant, a buried tool. Each Remnant gives +2% Flux and stays after prestige. ' + B().KEYSTONE_NAME + ' also stay.'));
       host.appendChild(h('h3', '', 'Jam'));
       host.appendChild(h('p', '', 'If no slide is legal, about one third of the tiles on that board are removed at random: floor(tileCount / 3), at least 1. Crown Works uses that same scrap. If the board is emptied, one 2 is placed. Jam Insurance is a prestige upgrade. Cover starts at 10% and rises by 5% each level, up to 80%. Tiles removed = max(1, floor(tileCount × (1/3) × (1 − cover))).'));
       host.appendChild(h('h3', '', 'Hot ingot'));
@@ -1551,7 +1655,7 @@
   GF.ui = {
     mount: mount, rebuildBoards: rebuildBoards, refresh: refresh, play: play, syncTiles: syncTiles,
     flush: flush, nudge: nudge, frame: frame, toast: toast, showIntro: showIntro, showOffline: showOffline,
-    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot,
+    showPrestige: showPrestige, showStats: showStats, showAchievements: showAchievements, showWiki: showWiki, showChronicle: showChronicle, showGuild: showGuild, showForge: showForge, closeModal: closeModal, paintIngot: paintIngot,
     applySettings: applySettings
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

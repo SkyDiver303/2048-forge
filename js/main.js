@@ -107,9 +107,10 @@
     unlock: function () {
       const board = E.unlockBoard(state, rng);
       if (!board) return;
-      UI.toast(GF.balance.def(board.index).name + ' is lit');
+      UI.toast(GF.balance.def(board.index).name + ' restored');
       UI.rebuildBoards();
       UI.refresh();
+      UI.showGuild(board.index);
     },
     setMode: function (id, mode) {
       const board = E.findBoard(state, id);
@@ -251,7 +252,11 @@
       persist();
       UI.syncTiles();
     },
-    dismissIntro: function () { state.seenIntro = true; persist(); }
+    dismissIntro: function () {
+      state.seenIntro = true;
+      if (GF.lore) GF.lore.note(state, 'start');
+      persist();
+    }
   };
 
   function onKey(e) {

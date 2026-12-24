@@ -48,7 +48,18 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   top: 0;
   z-index: 20;
 }
-.logo { display: flex; align-items: center; min-width: 0; }
+.logo { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 280px; }
+.monologue {
+  border: 0; background: transparent; box-shadow: none; padding: 0;
+  text-align: left; font-family: var(--serif); font-style: italic;
+  font-size: 13px; line-height: 1.25; color: var(--muted);
+  max-width: 210px; max-height: 2.6em; overflow: hidden;
+}
+.fragment { border: 2px solid var(--line); background: var(--card); padding: 8px 10px; margin: 8px 0; }
+.fragment.empty { border-style: dashed; color: var(--muted); }
+.fragment strong, .fragment span { display: block; }
+.lore-line { font-style: italic; }
+.remnant { display: flex; gap: 6px; align-items: center; }
 .mark {
   width: 46px; height: 46px;
   background: #edc22e;
@@ -79,7 +90,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   min-height: 32px; padding: 0 6px;
   font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.keystone-pill[hidden], .prestige-ready[hidden], .chronicle-slot { display: none; }
+.keystone-pill[hidden], .prestige-ready[hidden] { display: none; }
 .keep-picks { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; max-width: 420px; }
 .keep-picks label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .keep-picks select { width: 100%; }
