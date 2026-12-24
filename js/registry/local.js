@@ -36,6 +36,11 @@
         const steps = [180000, 1.44e6, 10.8e6, 7.2e7];
         return level >= 4 ? null : steps[level];
       } },
+    { key: 'evolve', name: 'Spawn Evolution', icon: 'spawn', where: 'both', max: 40, repeat: true,
+      blurb: 'Raises what this board spawns. Every 8 levels, the lowest tile stops appearing.',
+      formula: '25000 × 1.85^level, then × board scale, cap 40',
+      effect: 'Floor tile = 2^(1 + floor(level / 8)). Level 8 stops 2s, level 16 stops 4s, level 24 stops 8s, and so on.',
+      cost: function (level) { return level >= 40 ? null : round(25000 * Math.pow(1.85, level)); } },
     { key: 'golden', name: 'Golden Forge', icon: 'golden', where: 'both', max: 16, repeat: true,
       blurb: 'Chance a new tile is golden. Gold pays more and adds 4% to that board per golden tile on it.',
       formula: '45000 × 2.25^level, then × board scale (×1 on the Hand Kiln)',

@@ -593,6 +593,9 @@
     const def = B().def(board.index);
     panel.appendChild(h('h2', '', def.name));
     panel.appendChild(h('p', 'sub', def.blurb));
+    const odds = h('p', 'sub', 'Spawn odds: ' + B().spawnOddsText(board, s, function (exp) { return F().formatTile(exp, s.settings.notation); }));
+    odds.dataset.role = 'spawn-odds';
+    panel.appendChild(odds);
     const list = board.index === 0 ? B().MANUAL_UPS : B().AUTO_UPS;
     list.forEach(function (up) {
       if (up.key === 'size' && B().sizeCap(board.index) <= 0) return;
@@ -668,7 +671,8 @@
     if (key === 'stoke') return 'Charges ' + (board.charges || 0) + '/' + level;
     if (key === 'hands') return 'Burst ×' + (1 + 0.5 * level).toFixed(1);
     if (key === 'bellows') return 'Heat cap ' + B().heatCap(board);
-    if (key === 'keen') return '+' + (6 * level) + '% chance of a 4';
+    if (key === 'keen') return '+' + (6 * level) + '% chance of ' + F().formatTile(B().spawnFloor(board) + 1, s.settings.notation);
+    if (key === 'evolve') return B().spawnOddsText(board, s, function (exp) { return F().formatTile(exp, s.settings.notation); });
     return '';
   }
 
@@ -1321,6 +1325,10 @@
       ].forEach(function (pair) {
         host.appendChild(h('p', '', pair[0] + ': ' + pair[1]));
       });
+      host.appendChild(h('h3', '', 'Spawn Evolution'));
+      host.appendChild(h('p', '', 'Spawn Evolution is a board upgrade, separate from Spawn Rate. Every 8 levels, the lowest tile stops spawning: level 8 stops 2s, level 16 stops 4s, level 24 stops 8s, level 32 stops 16s, and level 40 stops 32s. The board panel shows the current spawn odds. Heavy Ingots still favors the tile one step above the current floor, and the tile two steps above once the board holds a tile four steps above the floor. Line Surge spawns one or two steps above that floor.'));
+      host.appendChild(h('h3', '', 'Buy All'));
+      host.appendChild(h('p', '', 'Buy All is a prestige unlock. On the Forge tab it buys affordable one-time global upgrades, cheapest first, then repeatedly buys the affordable repeatable global with the best value per Flux. It never spends more Flux than you have. Keystone Kiln is not bought by this button.'));
       host.appendChild(h('h3', '', 'Flux'));
       host.appendChild(h('p', '', 'Each second, a board earns (sum of tile faces, goldens multiplied, plus highest face × its exponent × a coefficient) times its multipliers, plus any baked income. Total Flux adds the Hand Kiln, every line, and the tithe once. See the Stats page for the live split.'));
       host.appendChild(h('h3', '', 'Aether'));

@@ -8,7 +8,7 @@
   function B() { return GF.balance; }
 
   function emptyUpgrades() {
-    return { spawn: 0, slide: 0, auto: 0, size: 0, golden: 0, stoke: 0, hands: 0, bellows: 0, keen: 0 };
+    return { spawn: 0, slide: 0, auto: 0, size: 0, golden: 0, stoke: 0, hands: 0, bellows: 0, keen: 0, evolve: 0 };
   }
 
   function emptyAether() {
@@ -394,12 +394,16 @@
 
   function rollSpawn(state, board, rng) {
     const chances = B().spawnChances(board, state);
-    const roll = rng();
-    let exp = 1;
-    const p16 = chances.p16 || 0;
-    if (roll < p16) exp = 4;
-    else if (roll < p16 + chances.p8) exp = 3;
-    else if (roll < p16 + chances.p8 + chances.p4) exp = 2;
+    let roll = rng();
+    let exp = chances.floor || 1;
+    const odds = chances.odds || [];
+    for (let i = 0; i < odds.length; i++) {
+      roll -= odds[i].p;
+      if (roll < 0) {
+        exp = odds[i].exp;
+        break;
+      }
+    }
     if ((board.charges || 0) > 0 && (board.upgrades.stoke || 0) > 0) {
       const bump = 1 + Math.floor((board.upgrades.stoke || 0) / 4);
       exp = Math.min(24, exp + bump);
@@ -729,7 +733,8 @@
         const b = state.boards[i];
         if (b.index === 0) continue;
         if (power < 1 && rng() > power) continue;
-        const exp = rng() < 0.34 ? 3 : 2;
+        const floor = B().spawnFloor(b);
+        const exp = Math.max(floor, rng() < 0.34 ? floor + 2 : floor + 1);
         spawnTile(state, b, rng, exp, rng() < B().goldenChance(b.upgrades.golden || 0, b.index));
       }
     } else if (type === 'click') {
@@ -1118,8 +1123,8 @@
 
   function allowedKey(board, key) {
     if (key === 'auto' && board.index === 0) return false;
-    if (board.index === 0) return key === 'hands' || key === 'bellows' || key === 'keen' || key === 'golden' || key === 'stoke';
-    return key === 'spawn' || key === 'slide' || key === 'auto' || key === 'size' || key === 'golden' || key === 'stoke';
+    if (board.index === 0) return key === 'hands' || key === 'bellows' || key === 'keen' || key === 'golden' || key === 'stoke' || key === 'evolve';
+    return key === 'spawn' || key === 'slide' || key === 'auto' || key === 'size' || key === 'golden' || key === 'stoke' || key === 'evolve';
   }
 
   function grantAchievements(state) {
@@ -1334,6 +1339,64 @@
     return true;
   }
 
+  function globalBuyValue(key) {
+    if (key === 'conduit') return 5;
+    if (key === 'gears') return 3.2;
+    if (key === 'tithe') return 2.6;
+    if (key === 'chorus') return 2.2;
+    if (key === 'bursar') return 2;
+    return 1;
+  }
+
+  function buyAllGlobals(state) {
+    if (!state.aetherUpgrades || !state.aetherUpgrades.buyAll) return 0;
+    const startFlux = state.flux;
+    let bought = 0;
+    const list = B().GLOBAL_UPS || [];
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      let pick = null;
+      let pickPrice = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const up = list[i];
+        if (!up.once || up.pay === 'keystones') continue;
+        if (!B().globalVisible(state, up)) continue;
+        const price = B().globalCost(up.key, state.global[up.key] || 0);
+        if (price == null || state.flux < price) continue;
+        if (price < pickPrice) {
+          pick = up;
+          pickPrice = price;
+        }
+      }
+      if (pick && buyGlobal(state, pick.key)) {
+        bought += 1;
+        progressed = true;
+      }
+    }
+    for (let guard = 0; guard < 400; guard++) {
+      let best = null;
+      let bestScore = -1;
+      for (let i = 0; i < list.length; i++) {
+        const up = list[i];
+        if (up.once || up.pay === 'keystones') continue;
+        if (!B().globalVisible(state, up)) continue;
+        const level = state.global[up.key] || 0;
+        const price = B().globalCost(up.key, level);
+        if (price == null || state.flux < price) continue;
+        const score = globalBuyValue(up.key) / price;
+        if (score > bestScore) {
+          best = up;
+          bestScore = score;
+        }
+      }
+      if (!best || !buyGlobal(state, best.key)) break;
+      bought += 1;
+    }
+    if (state.flux > startFlux) state.flux = startFlux;
+    return bought;
+  }
+
   function buyAether(state, key) {
     const level = state.aetherUpgrades[key] || 0;
     const price = B().aetherCost(key, level);
@@ -1430,6 +1493,7 @@
       return true;
     },
     buyGlobal: buyGlobal,
+    buyAllGlobals: buyAllGlobals,
     buyAether: buyAether,
     unlockBoard: unlockBoard,
     gateMet: gateMet,

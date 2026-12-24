@@ -130,6 +130,10 @@ p4 is then cut so p8 + p4 ≤ 0.80
 
 Heavy Ingots ignores that old +20% line. Its 4 chance is at least 40%, and once it holds a 32 its 8 chance is at least 18%.
 
+**Spawn Evolution.** A board upgrade, cap 40, cost `25000 × 1.85^level` times the board scale. Floor exponent = `1 + floor(level / 8)`, so the lowest spawned tile is `2^floor`. Level 8 stops 2s, level 16 stops 4s, level 24 stops 8s, level 32 stops 16s, and level 40 stops 32s. The board panel shows the current odds. Rich Seed and Keen Eye raise the chance of tiles above the floor. Heavy Ingots gives at least 40% to the tile one step above the floor, and at least 18% to the tile two steps above once the board’s highest exponent is at least floor + 4. Line Surge spawns one step above the floor, or two steps one time in three.
+
+**Buy All.** Prestige unlock, 30 Aether. Buys visible affordable one-time Flux globals, cheapest first, then repeatedly buys the affordable repeatable Flux global with the best value per Flux. Value weights: Flux Conduit 5, Shared Gears 3.2, Tithe Contract 2.6, Kiln Chorus 2.2, Bursar 2. It never spends more Flux than the player has. Keystone Kiln is left to manual purchase.
+
 **Board perks.**
 
 | Board | Perk |

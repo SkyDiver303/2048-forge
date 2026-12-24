@@ -57,10 +57,8 @@
     },
     buyGlobal: function (key) { if (E.buyGlobal(state, key)) UI.refresh(); },
     buyAllGlobals: function () {
-      if (!state.aetherUpgrades.buyAll) return;
-      GF.balance.GLOBAL_UPS.forEach(function (up) {
-        if (GF.balance.globalVisible(state, up)) E.buyGlobal(state, up.key);
-      });
+      const bought = E.buyAllGlobals(state);
+      if (bought) UI.toast('Bought ' + bought + ' global upgrade' + (bought === 1 ? '' : 's'));
       UI.refresh();
     },
     useTool: function (id, key) {
