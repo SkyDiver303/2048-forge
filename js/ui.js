@@ -593,6 +593,9 @@
     const def = B().def(board.index);
     panel.appendChild(h('h2', '', def.name));
     panel.appendChild(h('p', 'sub', def.blurb));
+    const odds = h('p', 'sub', 'Spawn odds: ' + B().spawnOddsText(board, s, function (exp) { return F().formatTile(exp, s.settings.notation); }));
+    odds.dataset.role = 'spawn-odds';
+    panel.appendChild(odds);
     const list = board.index === 0 ? B().MANUAL_UPS : B().AUTO_UPS;
     list.forEach(function (up) {
       if (up.key === 'size' && B().sizeCap(board.index) <= 0) return;
@@ -668,7 +671,8 @@
     if (key === 'stoke') return 'Charges ' + (board.charges || 0) + '/' + level;
     if (key === 'hands') return 'Burst ×' + (1 + 0.5 * level).toFixed(1);
     if (key === 'bellows') return 'Heat cap ' + B().heatCap(board);
-    if (key === 'keen') return '+' + (6 * level) + '% chance of a 4';
+    if (key === 'keen') return '+' + (6 * level) + '% chance of ' + F().formatTile(B().spawnFloor(board) + 1, s.settings.notation);
+    if (key === 'evolve') return B().spawnOddsText(board, s, function (exp) { return F().formatTile(exp, s.settings.notation); });
     return '';
   }
 

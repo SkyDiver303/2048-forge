@@ -287,7 +287,7 @@
   }
 
   function emptyBoardUps() {
-    return { spawn: 0, slide: 0, auto: 0, size: 0, golden: 0, stoke: 0, hands: 0, bellows: 0, keen: 0 };
+    return { spawn: 0, slide: 0, auto: 0, size: 0, golden: 0, stoke: 0, hands: 0, bellows: 0, keen: 0, evolve: 0 };
   }
 
   function snapshot(state) {

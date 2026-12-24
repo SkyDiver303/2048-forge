@@ -101,6 +101,7 @@
     hands: 8,
     bellows: 6,
     keen: 8,
+    evolve: 40,
     conduit: 40,
     gears: 25,
     tithe: 12,
@@ -238,24 +239,55 @@
     return def(board && board.index).twist;
   }
 
+  function spawnFloor(board) {
+    const level = (board && board.upgrades && board.upgrades.evolve) || 0;
+    return 1 + Math.floor(Math.max(0, level) / 8);
+  }
+
   function spawnChances(board, state) {
     const seed = (state.aetherUpgrades && state.aetherUpgrades.seed) || 0;
     const keen = board.index === 0 ? (board.upgrades.keen || 0) : 0;
+    const level = (board.upgrades && board.upgrades.evolve) || 0;
+    const floor = spawnFloor(board);
+    const step = level % 8;
     const fours = Math.min(10, seed);
     const eights = Math.max(0, Math.min(10, seed - 10));
     const sixteens = Math.max(0, Math.min(10, seed - 20));
-    let p16 = 0.03 * sixteens;
-    let p8 = 0.04 * eights;
-    let p4 = 0.05 * fours + 0.06 * keen;
+    let p1 = 0.06 + 0.02 * step + 0.04 * fours + 0.06 * keen;
+    let p2 = 0.015 * step + 0.03 * eights;
+    let p3 = 0.02 * sixteens;
     if (BTwist(board) === 'heavy') {
-      p4 = Math.max(p4, 0.4);
-      if ((board.highestExp || 0) >= 5) p8 = Math.max(p8, 0.18);
+      p1 = Math.max(p1, 0.4);
+      if ((board.highestExp || 0) >= floor + 4) p2 = Math.max(p2, 0.18);
     }
-    if (p16 + p8 + p4 > 0.85) {
-      const over = p16 + p8 + p4 - 0.85;
-      p4 = Math.max(0, p4 - over);
+    if (p1 + p2 + p3 > 0.92) {
+      const scale = 0.92 / (p1 + p2 + p3);
+      p1 *= scale;
+      p2 *= scale;
+      p3 *= scale;
     }
-    return { p2: Math.max(0, 1 - p16 - p8 - p4), p4: p4, p8: p8, p16: p16 };
+    const odds = [
+      { exp: floor, p: Math.max(0, 1 - p1 - p2 - p3) },
+      { exp: floor + 1, p: p1 },
+      { exp: floor + 2, p: p2 },
+      { exp: floor + 3, p: p3 }
+    ];
+    return {
+      floor: floor,
+      odds: odds,
+      p2: floor === 1 ? odds[0].p : 0,
+      p4: floor <= 2 ? (odds.filter(function (row) { return row.exp === 2; })[0] || { p: 0 }).p : 0,
+      p8: (odds.filter(function (row) { return row.exp === 3; })[0] || { p: 0 }).p,
+      p16: (odds.filter(function (row) { return row.exp === 4; })[0] || { p: 0 }).p
+    };
+  }
+
+  function spawnOddsText(board, state, formatTile) {
+    const table = spawnChances(board, state);
+    return table.odds.filter(function (row) { return row.p > 0.0005; }).map(function (row) {
+      const face = formatTile ? formatTile(row.exp) : String(Math.pow(2, row.exp));
+      return Math.round(row.p * 100) + '% ' + face;
+    }).join(' · ');
   }
 
   function bonusCoeff(index) {
@@ -448,6 +480,8 @@
     goldenChance: goldenChance,
     goldenValueMult: goldenValueMult,
     spawnChances: spawnChances,
+    spawnFloor: spawnFloor,
+    spawnOddsText: spawnOddsText,
     bonusCoeff: bonusCoeff,
     heatCap: heatCap,
     heatEvery: heatEvery,

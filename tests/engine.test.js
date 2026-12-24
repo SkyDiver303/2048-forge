@@ -122,6 +122,34 @@
     assert(state.flux >= before + 16, 'a merge to 16 pays the tile value a second time');
   })();
 
+  (function spawnEvolutionRaisesTheFloor() {
+    const state = fresh(6);
+    const line = state.boards[0];
+    let table = B.spawnChances(line, state);
+    assertEqual(table.floor, 1, 'level 0 still spawns 2s');
+    assert(table.odds[0].p > 0, '2s still have a chance');
+    line.upgrades.evolve = 8;
+    table = B.spawnChances(line, state);
+    assertEqual(table.floor, 2, 'level 8 stops 2s');
+    assert(!table.odds.some(function (row) { return row.exp === 1 && row.p > 0; }), 'no 2s remain');
+    line.upgrades.evolve = 16;
+    table = B.spawnChances(line, state);
+    assertEqual(table.floor, 3, 'level 16 stops 4s');
+    line.index = 6;
+    line.highestExp = 5;
+    line.upgrades.evolve = 0;
+    table = B.spawnChances(line, state);
+    const four = table.odds.filter(function (row) { return row.exp === 2; })[0];
+    const eight = table.odds.filter(function (row) { return row.exp === 3; })[0];
+    assert(four && four.p >= 0.39, 'Heavy Ingots still favors 4s');
+    assert(eight && eight.p >= 0.17, 'Heavy Ingots still adds 8s later');
+    line.upgrades.evolve = 8;
+    table = B.spawnChances(line, state);
+    assertEqual(table.floor, 2, 'evolved Heavy Ingots no longer spawns 2s');
+    const heavyEight = table.odds.filter(function (row) { return row.exp === 3; })[0];
+    assert(heavyEight && heavyEight.p >= 0.39, 'Heavy Ingots boost moves up with the floor');
+  })();
+
   (function wideFloorStaysLargest() {
     assertEqual(B.startSize(4), 5, 'wide floor starts at 5');
     assertEqual(B.maxSize(4), 9, 'wide floor can reach 9');
