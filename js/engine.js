@@ -1339,6 +1339,64 @@
     return true;
   }
 
+  function globalBuyValue(key) {
+    if (key === 'conduit') return 5;
+    if (key === 'gears') return 3.2;
+    if (key === 'tithe') return 2.6;
+    if (key === 'chorus') return 2.2;
+    if (key === 'bursar') return 2;
+    return 1;
+  }
+
+  function buyAllGlobals(state) {
+    if (!state.aetherUpgrades || !state.aetherUpgrades.buyAll) return 0;
+    const startFlux = state.flux;
+    let bought = 0;
+    const list = B().GLOBAL_UPS || [];
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      let pick = null;
+      let pickPrice = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const up = list[i];
+        if (!up.once || up.pay === 'keystones') continue;
+        if (!B().globalVisible(state, up)) continue;
+        const price = B().globalCost(up.key, state.global[up.key] || 0);
+        if (price == null || state.flux < price) continue;
+        if (price < pickPrice) {
+          pick = up;
+          pickPrice = price;
+        }
+      }
+      if (pick && buyGlobal(state, pick.key)) {
+        bought += 1;
+        progressed = true;
+      }
+    }
+    for (let guard = 0; guard < 400; guard++) {
+      let best = null;
+      let bestScore = -1;
+      for (let i = 0; i < list.length; i++) {
+        const up = list[i];
+        if (up.once || up.pay === 'keystones') continue;
+        if (!B().globalVisible(state, up)) continue;
+        const level = state.global[up.key] || 0;
+        const price = B().globalCost(up.key, level);
+        if (price == null || state.flux < price) continue;
+        const score = globalBuyValue(up.key) / price;
+        if (score > bestScore) {
+          best = up;
+          bestScore = score;
+        }
+      }
+      if (!best || !buyGlobal(state, best.key)) break;
+      bought += 1;
+    }
+    if (state.flux > startFlux) state.flux = startFlux;
+    return bought;
+  }
+
   function buyAether(state, key) {
     const level = state.aetherUpgrades[key] || 0;
     const price = B().aetherCost(key, level);
@@ -1435,6 +1493,7 @@
       return true;
     },
     buyGlobal: buyGlobal,
+    buyAllGlobals: buyAllGlobals,
     buyAether: buyAether,
     unlockBoard: unlockBoard,
     gateMet: gateMet,

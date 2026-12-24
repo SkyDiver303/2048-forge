@@ -122,6 +122,22 @@
     assert(state.flux >= before + 16, 'a merge to 16 pays the tile value a second time');
   })();
 
+  (function buyAllSpreadsRepeatableGlobals() {
+    const state = fresh(8);
+    state.aetherUpgrades.buyAll = 1;
+    state.flux = 500000;
+    const before = state.flux;
+    const bought = E.buyAllGlobals(state);
+    assert(bought > 2, 'buy all purchases several globals');
+    assert(state.flux >= 0 && state.flux <= before, 'buy all never spends more than the player has');
+    assert(state.flux < before, 'buy all spends Flux');
+    assert((state.global.conduit || 0) >= 1, 'conduit gets a share');
+    assert((state.global.ledger || 0) === 1, 'affordable one-time ledger is bought');
+    const conduit = state.global.conduit || 0;
+    const gears = state.global.gears || 0;
+    assert(conduit + gears >= 2, 'repeatable spending is not dumped into a single upgrade only');
+  })();
+
   (function spawnEvolutionRaisesTheFloor() {
     const state = fresh(6);
     const line = state.boards[0];
