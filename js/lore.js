@@ -54,7 +54,9 @@
     const frag = fragmentById(id);
     if (!frag || lore.found[id] || !canFind(state, frag)) return null;
     lore.found[id] = 1;
-    speak(state, frag.title + '. ' + frag.text);
+    lore.log.push(frag.title + '. ' + frag.text);
+    if (lore.log.length > 60) lore.log = lore.log.slice(lore.log.length - 60);
+    lore.thought = (catalog().thoughts[frag.event] || frag.title);
     return frag;
   }
 

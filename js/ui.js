@@ -1414,6 +1414,8 @@
       boards.appendChild(h('div', 'cine-board', name));
     });
     stage.appendChild(boards);
+    const burst = h('div', 'cine-burst');
+    stage.appendChild(burst);
     const ash = h('div', 'cine-ash', 'Ash');
     stage.appendChild(ash);
     const kiln = h('div', 'cine-kiln', 'Hand Kiln');

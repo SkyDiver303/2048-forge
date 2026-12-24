@@ -334,7 +334,14 @@ body.reduce-motion .tile { transition: none !important; }
 .cine-ash, .cine-kiln, .cine-cold { display: none; }
 .cine[data-phase="boom"] { background: #f3e6c8; color: #24180f; }
 .cine[data-phase="boom"] .cine-title { font-size: 64px; }
-.cine[data-phase="boom"] .cine-title::after { content: "  The forge bursts."; }
+.cine-burst { display: none; }
+.cine[data-phase="boom"] .cine-burst {
+  display: block; width: 280px; height: 280px; margin: 12px auto;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6d8 0%, #edc22e 28%, #c4552a 58%, #24180f 78%);
+  box-shadow: 0 0 0 18px #edc22e, 0 0 0 36px #c4552a;
+}
+.cine[data-phase="boom"] .cine-boards, .cine[data-phase="boom"] .cine-ups { opacity: 0.2; }
 .cine[data-phase="ash"] { background: #8a8178; }
 .cine[data-phase="ash"] .cine-boards, .cine[data-phase="ash"] .cine-ups { display: none; }
 .cine[data-phase="ash"] .cine-ash { display: block; font-size: 42px; font-family: var(--serif); }
