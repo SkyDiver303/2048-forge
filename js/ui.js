@@ -1242,6 +1242,7 @@
       row('Lines', money(report.auto) + '/s');
       row('Tithe', money(report.tithe) + '/s');
       row('Total', money(report.perSecond) + '/s');
+      row('Achievements', '+' + achievementCount(s) + '% Flux');
       return node;
     }
     if (key === 'keystones') {
@@ -1306,16 +1307,27 @@
     painter(host);
   }
 
+  function achievementCount(s) {
+    const owned = s.achievements || {};
+    let n = 0;
+    (GF.registry.achievements || []).forEach(function (a) { if (owned[a.id]) n += 1; });
+    return n;
+  }
+
   function showAchievements() {
     const s = state();
+    if (E().grantAchievements) E().grantAchievements(s);
     pageShell('Achievements', function (host) {
+      const n = achievementCount(s);
+      const total = (GF.registry.achievements || []).length;
+      host.appendChild(h('p', '', n + ' of ' + total + ' unlocked. Achievement bonus: +' + n + '% Flux. Each achievement gives +1% Flux, and the bonus stays after prestige.'));
       const grid = h('div', 'grid-ups');
       (GF.registry.achievements || []).forEach(function (a) {
         const owned = s.achievements && s.achievements[a.id];
         const card = h('div', 'wide' + (owned ? ' afford' : ''));
         card.appendChild(iconEl(a.icon));
         card.appendChild(h('strong', '', a.name));
-        card.appendChild(h('span', '', named(a.desc) + (owned ? ' Done.' : '')));
+        card.appendChild(h('span', '', named(a.desc) + ' +1% Flux.' + (owned ? ' Done.' : '')));
         grid.appendChild(card);
       });
       host.appendChild(grid);

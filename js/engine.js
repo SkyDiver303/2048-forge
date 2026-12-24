@@ -569,6 +569,7 @@
     const jammed = resolveJam(state, board, rng);
     if (jammed) {
       commitMove(state, board, before);
+      grantAchievements(state);
       return { changed: true, events: [], merges: 0, mergeValue: 0, salvaged: jammed, spawn: null, softLock: true };
     }
     const result = applyMove(board, dir, true);
@@ -590,6 +591,7 @@
     result.spawn = spawned.spawn;
     result.salvaged = spawned.salvaged || [];
     if (result.changed || (result.salvaged && result.salvaged.length)) commitMove(state, board, before);
+    grantAchievements(state);
     return result;
   }
 
@@ -781,6 +783,7 @@
     const result = applyGolden(state, type, rng, 1);
     loreFragmentHook(state, rng);
     if (GF.lore) GF.lore.note(state, 'ingot');
+    grantAchievements(state);
     rollGap(state, rng);
     if (state.goldenChain) {
       state.goldenChain = false;
@@ -916,6 +919,7 @@
       if (!fired && step <= 0) break;
     }
 
+    grantAchievements(state);
     return {
       fluxGained: state.flux - flux0,
       seconds: seconds,
@@ -1131,6 +1135,7 @@
       GF.lore.grantRemnant(state);
       GF.lore.note(state, 'prestige');
     }
+    grantAchievements(state);
     return info;
   }
 
@@ -1440,6 +1445,7 @@
     state.focused = board.id;
     board.collapsed = false;
     if (GF.lore) GF.lore.note(state, 'restore', index);
+    grantAchievements(state);
     return board;
   }
 
@@ -1497,6 +1503,7 @@
     sanitizeKeepKeys: sanitizeKeepKeys,
     setKeepKeys: setKeepKeys,
     keystonesUnlocked: keystonesUnlocked,
+    grantAchievements: grantAchievements,
     buyUpgrade: buyUpgrade,
     buyMax: buyMax,
     buyLevels: buyLevels,
