@@ -84,8 +84,8 @@
         const max = B.LIMITS[k] || 8;
         ups[k] = intClamp(srcU[k], 0, max, 0);
       });
-      const sizeMax = 8;
       const sizeMin = B.startSize(index);
+      const sizeMax = B.maxSize ? B.maxSize(index) : 8;
       let size = intClamp(b.size, sizeMin, sizeMax, sizeMin);
       if (index === 0) size = 4;
       ups.size = index === 0 ? 0 : Math.max(0, Math.min(B.sizeCap(index), size - sizeMin));

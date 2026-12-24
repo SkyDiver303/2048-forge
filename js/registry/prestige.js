@@ -39,7 +39,7 @@
     { key: 'tithe', name: 'Heavenly Tithe', icon: 'tithe', once: false, max: 10,
       blurb: 'The Hand Kiln’s cut of automated income grows.',
       formula: '2 × 1.75^level, cap 10',
-      effect: '+2% tithe per level.',
+      effect: '+2% tithe per level, and +0.5% Hand Kiln merge share per level.',
       cost: geom(10, 2, 1.75) },
     { key: 'seasoned', name: 'Seasoned Hands', icon: 'hands', once: false, max: 8,
       blurb: 'Hand Kiln bursts pay more forever.',

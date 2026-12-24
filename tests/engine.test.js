@@ -100,6 +100,34 @@
     const report = E.incomeReport(state);
     assertClose(report.perSecond, report.own0 + report.auto + report.tithe, 1e-6, 'total adds the cut once');
     assert(report.tithe > 0 && report.tithe < report.auto, 'tithe is a fraction of the lines');
+    const kilnOwn = report.own0;
+    const apprentice = report.parts.filter(function (p) { return p.index === 1; })[0];
+    assert(apprentice.perSecond > apprentice.core.perSecond, 'apprentice copies kiln income');
+    assertClose(apprentice.perSecond, apprentice.core.perSecond + 0.4 * kilnOwn, 1e-6, 'apprentice copy is 40%');
+  })();
+
+  (function downwellPaysSixteenAgain() {
+    const state = fresh(4);
+    state.flux = 1e12;
+    E.unlockBoard(state, mulberry32(1));
+    E.unlockBoard(state, mulberry32(1));
+    const well = state.boards[2];
+    well.tiles = [
+      { id: 1, r: 0, c: 0, exp: 3, golden: false },
+      { id: 2, r: 0, c: 1, exp: 3, golden: false }
+    ];
+    well.nextId = 3;
+    const before = state.flux;
+    E.manual(state, well, 'left', mulberry32(2));
+    assert(state.flux >= before + 16, 'a merge to 16 pays the tile value a second time');
+  })();
+
+  (function wideFloorStaysLargest() {
+    assertEqual(B.startSize(4), 5, 'wide floor starts at 5');
+    assertEqual(B.maxSize(4), 9, 'wide floor can reach 9');
+    assertEqual(B.maxSize(1), 8, 'other lines stop at 8');
+    assertEqual(B.startSize(12), 4, 'bulk crucible no longer starts at 6');
+    assert(B.maxSize(4) > B.maxSize(12), 'wide floor ends larger than bulk');
   })();
 
   (function manualBurstAndNoAutoUpgrade() {
@@ -117,6 +145,25 @@
     assert(state.flux > before, 'burst is flux');
     assertEqual(kiln.heat, 1, 'heat rises');
     assert(!E.buyUpgrade(state, kiln, 'spawn'), 'the hand kiln cannot buy a slide engine');
+  })();
+
+  (function heatDoesNotBankIdleTime() {
+    const state = fresh(2);
+    const kiln = state.boards[0];
+    E.simulate(state, 8, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 0, 'idle kiln stays cold');
+    assertEqual(kiln.heatAcc || 0, 0, 'a cold kiln does not bank decay time');
+    kiln.tiles = [
+      { id: 1, r: 0, c: 0, exp: 1, golden: false },
+      { id: 2, r: 0, c: 1, exp: 1, golden: false }
+    ];
+    kiln.nextId = 3;
+    E.manual(state, kiln, 'left', mulberry32(1));
+    assertEqual(kiln.heat, 1, 'the slide heats the kiln');
+    E.simulate(state, 1, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 1, 'heat lasts through the first second');
+    E.simulate(state, 2.4, mulberry32(2), { budgetMs: 2000 });
+    assertEqual(kiln.heat, 0, 'heat falls after the decay interval');
   })();
 
   (function softLockRemovesAboutAThirdAtRandom() {

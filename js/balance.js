@@ -129,7 +129,13 @@
 
   function startSize(index) { return def(index).startSize || 4; }
 
-  function sizeCap(index) { return 8 - startSize(index); }
+  function maxSize(index) {
+    if (index === 0) return 4;
+    if (def(index).twist === 'wide') return 9;
+    return 8;
+  }
+
+  function sizeCap(index) { return maxSize(index) - startSize(index); }
 
   function boardCostScale(index) {
     if (index <= 0) return 1;
@@ -196,9 +202,6 @@
 
   function spawnInterval(level, index, state) {
     let t = Math.max(0.45, 6 * Math.pow(0.935, level || 0));
-    const twist = def(index).twist;
-    if (twist === 'pair') t *= 1.25;
-    if (twist === 'bulk') t *= 1.4;
     const gears = state && state.global ? (state.global.gears || 0) : 0;
     const over = state && state.global && state.global.overseer ? 0.08 : 0;
     return t / (1 + 0.03 * gears + over);
@@ -206,7 +209,6 @@
 
   function slideInterval(level, index, state) {
     let t = Math.max(0.35, 4.5 * Math.pow(0.935, level || 0));
-    if (def(index).twist === 'heavy') t *= 1.3;
     const gears = state && state.global ? (state.global.gears || 0) : 0;
     const over = state && state.global && state.global.overseer ? 0.08 : 0;
     return t / (1 + 0.03 * gears + over);
@@ -215,14 +217,14 @@
   function goldenChance(level, index) {
     let p = Math.min(0.035 * (level || 0), 0.42);
     const twist = def(index).twist;
-    if (twist === 'pair') p += 0.08;
-    if (twist === 'gilded') p += 0.1;
-    return Math.min(0.6, p);
+    if (twist === 'pair') p += 0.10 + 0.012 * (level || 0);
+    if (twist === 'gilded') p += 0.18;
+    return Math.min(0.7, p);
   }
 
   function goldenValueMult(spark, index) {
     let m = 2 + 0.2 * (spark || 0);
-    if (def(index).twist === 'gilded') m += 1;
+    if (def(index).twist === 'gilded') m += 2;
     return m;
   }
 
@@ -230,6 +232,10 @@
     if (state.global && state.global.bursar3) return 0.1;
     if (state.global && state.global.bursar2) return 0.05;
     return 0.025;
+  }
+
+  function BTwist(board) {
+    return def(board && board.index).twist;
   }
 
   function spawnChances(board, state) {
@@ -241,6 +247,10 @@
     let p16 = 0.03 * sixteens;
     let p8 = 0.04 * eights;
     let p4 = 0.05 * fours + 0.06 * keen;
+    if (BTwist(board) === 'heavy') {
+      p4 = Math.max(p4, 0.4);
+      if ((board.highestExp || 0) >= 5) p8 = Math.max(p8, 0.18);
+    }
     if (p16 + p8 + p4 > 0.85) {
       const over = p16 + p8 + p4 - 0.85;
       p4 = Math.max(0, p4 - over);
@@ -414,7 +424,18 @@
     LIMITS: LIMITS,
     def: def,
     startSize: startSize,
+    maxSize: maxSize,
     sizeCap: sizeCap,
+    kilnShare: function (state) {
+      const tithe = (state.global && state.global.tithe) || 0;
+      const chorus = (state.global && state.global.chorus) || 0;
+      const heaven = (state.aetherUpgrades && state.aetherUpgrades.tithe) || 0;
+      return 0.05 + 0.005 * tithe + 0.005 * heaven + 0.01 * chorus;
+    },
+    apprenticeShare: 0.4,
+    crownBoost: function (highestExp) {
+      return 1 + 0.06 * Math.max(0, highestExp || 0);
+    },
     boardCostScale: boardCostScale,
     boardProdScale: boardProdScale,
     unlockCost: unlockCost,
